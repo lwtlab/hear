@@ -10,7 +10,7 @@ description: AIHear 分发渠道与安装要求。
 | 平台 | 安装包 |
 | --- | --- |
 | macOS Apple 芯片，macOS 13 或更新版本 | [DMG](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-arm64.dmg) |
-| Windows x64 | [NSIS 安装器，未签名](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-windows-x64.exe) |
+| Windows 10 2004（build 19041）或更新版本，x64 | [NSIS 安装器，未签名](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-windows-x64.exe) |
 | Linux x64，基于 Ubuntu 24.04 构建 | [deb](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-linux-x64.deb) · [AppImage](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-linux-x64.AppImage) |
 
 Windows 安装器未签名，系统可能显示未知发布者或 SmartScreen 提示。应用／进程树系统音采集仍未验收，使用前须在目标机器验证。不承诺旧版 1.x Windows 压缩包能自动升级到本版。

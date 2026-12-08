@@ -38,6 +38,13 @@ The Microsoft deployment references are included in the bundled runtime notice:
 https://learn.microsoft.com/en-us/cpp/windows/determining-which-dlls-to-redistribute
 https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files
 
+The native core's mandatory PE imports include `dxcore.dll` and DirectML. The
+Windows download baseline is therefore Windows 10 version 2004 (build 19041) or
+later, following Microsoft's DXCore requirements; installed CI validation runs
+on the recorded Windows 2025 image. This is a dependency floor, not a claim that
+every Windows release/hardware combination has been exercised.
+https://learn.microsoft.com/en-us/windows/win32/dxcore/dxcore
+
 ## Acceptance boundary
 
 Use the exact installer hashes and manifest identities from each successful platform

@@ -10,7 +10,7 @@ These links are prepared for the 2.1.0 release. Candidate validation and publica
 | Platform | Installer |
 | --- | --- |
 | macOS Apple silicon, macOS 13 or later | [DMG](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-arm64.dmg) |
-| Windows x64 | [NSIS installer, unsigned](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-windows-x64.exe) |
+| Windows 10 version 2004 (build 19041) or later, x64 | [NSIS installer, unsigned](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-windows-x64.exe) |
 | Linux x64, Ubuntu 24.04 build baseline | [deb](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-linux-x64.deb) · [AppImage](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-linux-x64.AppImage) |
 
 The Windows installer is unsigned. Windows may show an unknown-publisher or SmartScreen prompt. Application/process-tree system audio capture remains unverified; do not rely on it until it has been checked on your machine. No automatic upgrade from the old 1.x Windows archive is promised.
