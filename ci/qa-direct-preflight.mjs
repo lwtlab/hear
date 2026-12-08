@@ -1,0 +1,15 @@
+import {encryptLog} from './log-crypto.mjs';
+import {verifyCandidate} from './verify-direct-candidate.mjs';
+const {CANDIDATE_RUN:run,CANDIDATE_ATTEMPT:attempt,SOURCE_SHA:source,CANDIDATE_WORKFLOW:workflow}=process.env;
+if(!/^[a-f0-9]{40}$/.test(source)||!/^[a-f0-9]{40}$/.test(workflow)||!/^\d+$/.test(run)||!/^\d+$/.test(attempt))throw Error('Explicit immutable identity required');
+if(process.argv.includes('--assets')) {
+ verifyCandidate('candidate',{source,workflow,run,attempt,platform:process.platform+'-'+process.arch});
+ console.log('Source-bound candidate digests verified before installation');
+}else{
+ encryptLog(Buffer.from('preflight'),process.env.HEAR_LOG_PUBLIC_KEY);
+ const r=await fetch('https://api.github.com/repos/lwtlab/hear/actions/runs/'+run+'/attempts/'+attempt,{headers:{Authorization:'Bearer '+process.env.GH_TOKEN,Accept:'application/vnd.github+json'}});
+ if(!r.ok)throw Error('Upstream run lookup failed: '+r.status);
+ const c=await r.json();
+ if(c.head_sha!==workflow||c.status!=='completed'||c.conclusion!=='success'||c.path!=='.github/workflows/direct-release-candidates.yml'||c.event!=='workflow_dispatch'||String(c.run_attempt)!==attempt)throw Error('Expected a successful exact candidate workflow/run/attempt');
+ console.log('Trusted upstream candidate run verified');
+}

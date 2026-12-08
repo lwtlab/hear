@@ -1,0 +1,132 @@
+name: Installed direct candidate QA
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_run:
+        required: true
+        type: string
+      candidate_attempt:
+        required: true
+        default: '1'
+        type: string
+      source_sha:
+        required: true
+        type: string
+      candidate_workflow:
+        required: true
+        type: string
+  push:
+    branches: [release/hear-2.1.0-pages]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  installed:
+    if: github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: linux-x64, os: ubuntu-24.04 }
+          - { id: win32-x64, os: windows-2025 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    env:
+      CANDIDATE_RUN: ${{ inputs.candidate_run }}
+      CANDIDATE_ATTEMPT: ${{ inputs.candidate_attempt }}
+      CANDIDATE_WORKFLOW: ${{ inputs.candidate_workflow }}
+      SOURCE_SHA: ${{ inputs.source_sha }}
+      HEAR_LOG_PUBLIC_KEY: ${{ secrets.HEAR_LOG_PUBLIC_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.0
+      - name: Verify upstream run and encrypted diagnostics
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node ci/qa-direct-preflight.mjs
+      - uses: actions/download-artifact@v4
+        with:
+          name: hear-direct-${{ matrix.id }}-${{ inputs.candidate_run }}-${{ inputs.candidate_attempt }}
+          path: candidate
+          run-id: ${{ inputs.candidate_run }}
+          github-token: ${{ github.token }}
+      - name: Verify every asset before executing the installer
+        run: node ci/qa-direct-preflight.mjs --assets
+      - run: npm install --prefix qa-deps --ignore-scripts --no-audit --no-fund playwright-core@1.61.1
+      - name: Install Linux production deb
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get -o Acquire::Retries=2 update -qq
+          sudo apt-get install -y --no-install-recommends xvfb x11-utils dbus-x11 fonts-noto-cjk pulseaudio-utils libpulse0
+          sudo apt-get install -y --no-install-recommends ./candidate/AIHear-2.1.0-linux-x64.deb
+          echo 'QA_EXECUTABLE=/opt/AIHear/aihear' >> "$GITHUB_ENV"
+      - name: Install Windows production NSIS
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $target = Join-Path $env:RUNNER_TEMP 'AIHearReleaseQA'
+          $p = Start-Process -FilePath "$pwd/candidate/AIHear-2.1.0-windows-x64.exe" -ArgumentList '/S',"/D=$target" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "NSIS installation failed: $($p.ExitCode)" }
+          "QA_EXECUTABLE=$target/AIHear.exe" >> $env:GITHUB_ENV
+      - name: Ordinary launch and installed file/model checks
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            dbus-run-session -- xvfb-run -a node ci/qa-direct.mjs > "$RUNNER_TEMP/hear-private.log" 2>&1
+          else
+            node ci/qa-direct.mjs > "$RUNNER_TEMP/hear-private.log" 2>&1
+          fi
+      - name: Remove only the fresh Linux QA installation
+        if: always() && runner.os == 'Linux'
+        run: sudo apt-get remove -y aihear
+      - name: Remove only the fresh Windows QA installation
+        if: always() && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $target = Join-Path $env:RUNNER_TEMP 'AIHearReleaseQA'
+          $uninstall = Get-ChildItem -LiteralPath $target -Filter '*Uninstall*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($uninstall) {
+            $p = Start-Process -FilePath $uninstall.FullName -ArgumentList '/S' -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "NSIS uninstall failed: $($p.ExitCode)" }
+          }
+      - name: Verify uninstall result and retain the owned profile
+        if: always()
+        run: |
+          node --input-type=module <<'JS'
+          import {existsSync,readFileSync,writeFileSync} from 'node:fs';
+          import {setTimeout as delay} from 'node:timers/promises';
+          if (!process.env.QA_EXECUTABLE) process.exit(0);
+          for(let i=0;i<60&&existsSync(process.env.QA_EXECUTABLE);i++) await delay(500);
+          if(existsSync(process.env.QA_EXECUTABLE)) throw Error('QA executable remains after uninstall');
+          if(existsSync('qa-results/report.json')) {
+            const r=JSON.parse(readFileSync('qa-results/report.json'));
+            r.acceptance.uninstall='PASS-fresh-QA-installation';
+            r.ownedProfileRetained=existsSync('qa-results/profile');
+            writeFileSync('qa-results/report.json',JSON.stringify(r,null,2)+'\n');
+          }
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hear-installed-qa-${{ matrix.id }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            qa-results/report.json
+            qa-results/*.png
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Encrypt product diagnostics
+        if: always()
+        run: node ci/seal-log.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hear-installed-qa-encrypted-${{ matrix.id }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: diagnostics/*.enc.json
+          retention-days: 7
+          if-no-files-found: ignore
