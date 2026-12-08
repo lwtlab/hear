@@ -1,4 +1,5 @@
 import {createRequire} from 'node:module';
+import {stopOwnedChild} from './qa-process.mjs';
 import {spawn,execFileSync} from 'node:child_process';
 import {mkdirSync,openSync,closeSync,existsSync,readFileSync,writeFileSync,readdirSync,statSync} from 'node:fs';
 import {resolve,join} from 'node:path';
@@ -20,7 +21,7 @@ const report={candidate:{source:candidate.source,workflow:candidate.workflow,run
 let child,browser,page;
 async function until(fn,ms=120000){const end=Date.now()+ms;let last;while(Date.now()<end){try{last=await fn();if(last)return last;}catch(e){last=e;}await delay(250);}throw Error('Timed out: '+String(last));}
 async function start(){const server=createServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));const port=server.address().port;await new Promise(r=>server.close(r));const fd=openSync(join(out,'launch.log'),'a',0o600);const env={...process.env};for(const k of Object.keys(env))if(k.startsWith('HEAR_')||['NODE_OPTIONS','ELECTRON_RUN_AS_NODE','ELECTRON_DISABLE_SANDBOX','ELECTRON_RENDERER_URL'].includes(k))delete env[k];child=spawn(executable,['--user-data-dir='+profile,'--remote-debugging-address=127.0.0.1','--remote-debugging-port='+port,'--lang=en-US'],{env,stdio:['ignore',fd,fd]});closeSync(fd);await until(async()=>{try{browser=await chromium.connectOverCDP('http://127.0.0.1:'+port,{timeout:1000});return true;}catch{return false;}},40000);page=await until(()=>browser.contexts().flatMap(c=>c.pages()).find(p=>p.url().includes('window=manage')),30000);await page.waitForFunction(()=>!!window.hearApi);assert(existsSync(join(profile,'logs')),'Profile isolation failed');}
-async function stop(){if(browser){await browser.close();browser=null;}if(child&&child.exitCode===null){child.kill('SIGTERM');await until(()=>child.exitCode!==null,20000);}child=null;}
+async function stop(){let error;try{if(browser)await browser.close();}catch(e){error=e;}finally{browser=null;}try{await stopOwnedChild(child);}finally{child=null;}if(error)throw error;}
 const models=()=>page.evaluate(()=>window.hearApi.listModels());
 const tiny=async()=> (await models()).find(m=>m.id==='tiny');
 async function download(){await page.evaluate(()=>window.hearApi.send({t:'downloadModel',id:'tiny'}));return until(async()=>{const m=await tiny();return m?.downloaded&&!m.verifying&&m;},600000);}
@@ -29,7 +30,7 @@ async function ordinary(){
  for(const k of Object.keys(env))if(k.startsWith('HEAR_')||['NODE_OPTIONS','ELECTRON_RUN_AS_NODE','ELECTRON_DISABLE_SANDBOX','ELECTRON_RENDERER_URL'].includes(k))delete env[k];
  child=spawn(executable,['--user-data-dir='+profile,'--lang=en-US'],{env,stdio:['ignore',fd,fd]});closeSync(fd);
  const nativeWindow=await until(()=>{
-  if(child.exitCode!==null)throw Error('Ordinary launch exited');
+  if(child.exitCode!==null||child.signalCode!==null)throw Error('Ordinary launch exited');
   if(process.platform==='win32'){const handle=execFileSync('powershell.exe',['-NoProfile','-Command','(Get-Process -Id '+child.pid+').MainWindowHandle'],{encoding:'utf8'}).trim();return handle!=='0'&&handle;}
   const tree=execFileSync('xwininfo',['-root','-tree'],{encoding:'utf8'});
   for(const id of tree.match(/0x[0-9a-f]+/g)||[]){try{const pid=execFileSync('xprop',['-id',id,'_NET_WM_PID'],{encoding:'utf8',stdio:['ignore','pipe','ignore']});if(Number(pid.split('=').pop().trim())===child.pid&&execFileSync('xwininfo',['-id',id],{encoding:'utf8'}).includes('Map State: IsViewable'))return id;}catch{}}
