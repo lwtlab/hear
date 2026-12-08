@@ -68,9 +68,11 @@ jobs:
       - run: node ci/assert-sources.mjs
       - run: node ci/private-step.mjs link app node scripts/link-core.mjs
       - name: Initialize every recorded Hear release dependency
-        run: node ci/private-step.mjs sources core bash -c 'git config --local submodule.aspeak.url https://github.com/XUJiahua/aspeak.git && git config --local submodule.srtparse.url https://github.com/XUJiahua/srtparse.git && bash scripts/hear.sh init && bash scripts/hear.sh site && bash scripts/hear.sh native-sources && git submodule update --init -- third_party/llama.cpp-upstream'
+        run: node ci/private-step.mjs sources core bash -c 'bash scripts/hear.sh init && bash scripts/hear.sh site && bash scripts/hear.sh native-sources && git submodule update --init -- third_party/llama.cpp-upstream'
       - name: Check immutable release sources before compilation
         run: node ci/private-step.mjs source-preflight app/apps/desktop node scripts/release-preflight.mjs --source-sha "$SOURCE_REF"
+      - name: Verify Qwen overlay with LF and Windows CRLF sources
+        run: node ci/private-step.mjs qwen-overlay-test core python3 -B native/qwen3-asr/tests/test_prepare.py
       - uses: pnpm/action-setup@v4
         with:
           package_json_file: core/apps/hear/package.json
