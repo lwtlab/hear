@@ -71,6 +71,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends xvfb x11-utils dbus-x11 fonts-noto-cjk pulseaudio-utils libpulse0
           sudo apt-get install -y --no-install-recommends ./candidate/AIHear-2.1.0-linux-x64.deb
           echo 'QA_EXECUTABLE=/opt/AIHear/aihear' >> "$GITHUB_ENV"
+      - name: Verify owned process cleanup
+        run: node --test ci/qa-process.test.mjs
       - name: Install Windows production NSIS
         if: runner.os == 'Windows'
         shell: pwsh
