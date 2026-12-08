@@ -62,6 +62,20 @@ jobs:
           (cd "$RUNNER_TEMP/hear-appimage-sample" && "$appimage" --appimage-extract 'resources/resources/samples/en.wav')
           echo "QA_EXECUTABLE=$appimage" >> "$GITHUB_ENV"
           echo "QA_SAMPLE_PATH=$RUNNER_TEMP/hear-appimage-sample/squashfs-root/resources/resources/samples/en.wav" >> "$GITHUB_ENV"
+      - name: Configure only this AppImage's namespace permission on restricted Ubuntu
+        run: |
+          if test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || echo 0)" = 1; then
+            cat > "$RUNNER_TEMP/hear-appimage-profile" <<'PROFILE'
+          abi <abi/4.0>,
+          include <tunables/global>
+          profile hear-appimage-qa /tmp/.mount_AIHear*/aihear flags=(unconfined) {
+            userns,
+          }
+          PROFILE
+            sudo install -m 644 "$RUNNER_TEMP/hear-appimage-profile" /etc/apparmor.d/hear-appimage-qa
+            sudo apparmor_parser --replace --write-cache --skip-read-cache /etc/apparmor.d/hear-appimage-qa
+            echo 'QA_APPARMOR_PROFILE=app-specific-AppImage-userns-permission' >> "$GITHUB_ENV"
+          fi
       - name: Run the original AppImage wrapper with sandboxing enabled
         run: dbus-run-session -- xvfb-run -a node ci/qa-direct.mjs > "$RUNNER_TEMP/hear-private.log" 2>&1
       - name: Remove only the owned portable image and retain its isolated profile
