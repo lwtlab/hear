@@ -2,13 +2,19 @@ name: Hear direct release candidates
 run-name: Hear direct ${{ inputs.source_ref }}
 on:
   push:
-    branches: [ci/hear-2.1.0-release]
+    branches: [ci/hear-2.1.0-release, ci/hear-2.1.0-lf]
   workflow_dispatch:
     inputs:
       source_ref:
         description: Full immutable lwt-core source SHA
         required: true
         type: string
+      target:
+        description: Native target to build
+        required: true
+        default: all
+        type: choice
+        options: [all, windows, linux]
 permissions:
   contents: read
 jobs:
@@ -17,9 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { id: linux-x64, os: ubuntu-24.04 }
-          - { id: win32-x64, os: windows-2025 }
+        include: ${{ fromJSON(inputs.target == 'windows' && '[{"id":"win32-x64","os":"windows-2025"}]' || inputs.target == 'linux' && '[{"id":"linux-x64","os":"ubuntu-24.04"}]' || '[{"id":"linux-x64","os":"ubuntu-24.04"},{"id":"win32-x64","os":"windows-2025"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 150
     defaults:
@@ -51,6 +55,8 @@ jobs:
           encryptLog(Buffer.from('preflight'), process.env.HEAR_LOG_PUBLIC_KEY);
           appendFileSync(process.env.GITHUB_ENV, `APP_REF=${process.env.SOURCE_REF}\nCORE_REF=${process.env.SOURCE_REF}\n`);
           JS
+      - name: Use canonical LF source checkouts
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
           repository: lwtlab/lwt-core
