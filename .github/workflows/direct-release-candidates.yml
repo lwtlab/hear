@@ -86,6 +86,13 @@ jobs:
       - name: Preserve AppImage sandboxing with the pinned delivery patch
         if: runner.os == 'Linux'
         run: node ci/private-step.mjs appimage-toolchain app/apps/desktop node "$GITHUB_WORKSPACE/ci/prepare-appimage-builder.mjs"
+      - name: Prepare app-local Microsoft runtime dependencies
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./ci/prepare-windows-runtime.ps1
+      - name: Add explicit runtime inputs to the pinned Windows builder
+        if: runner.os == 'Windows'
+        run: node ci/private-step.mjs windows-toolchain app/apps/desktop node "$GITHUB_WORKSPACE/ci/prepare-windows-builder.mjs"
       - run: node ci/private-step.mjs typecheck app pnpm typecheck
       - run: node ci/private-step.mjs core-build app bash scripts/ci-core.sh
       - run: node ci/private-step.mjs asr-build app/apps/desktop bash scripts/build-myserver.sh
@@ -108,6 +115,12 @@ jobs:
         if: runner.os == 'Windows'
         shell: msys2 {0}
         run: node ci/private-step.mjs ffmpeg-build app/apps/desktop bash scripts/build-ffmpeg-lgpl.sh
+      - name: Include the actual zlib import and probe outside the compiler PATH
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: |
+          cp "$MINGW_PREFIX/bin/libz-1.dll" core/apps/hear/apps/desktop/.cache/ffmpeg-lgpl/dist/bin/
+          node ci/private-step.mjs ffmpeg-runtime app/apps/desktop node "$GITHUB_WORKSPACE/ci/verify-windows-decoder.mjs"
       - name: Linux LGPL decoder
         if: runner.os == 'Linux'
         run: node ci/private-step.mjs ffmpeg-build app/apps/desktop bash scripts/build-ffmpeg-lgpl.sh
