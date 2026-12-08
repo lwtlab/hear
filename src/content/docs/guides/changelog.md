@@ -3,6 +3,17 @@ title: What's new
 description: What changed in AI Hear 2.0, compared to 1.x.
 ---
 
+## 2.1.0 release candidate
+
+- Qwen3-ASR GGUF models join the existing MLX options on supported platforms. Check performance on your own machine before using GGUF for live captions.
+- Cancel model downloads, verify installed model integrity, and repair damaged models while retaining your selections.
+- More accurate saved audio durations and playback during compression.
+- Direct-download candidates for Windows x64 and Linux x64, alongside macOS Apple silicon.
+
+The Windows installer is unsigned and may trigger publisher or SmartScreen prompts. Windows application/process-tree audio capture remains unverified. Installation, audio-device behavior and upgrade support are assessed separately for each platform and installer format.
+
+See the [download guide](../download/) for distribution options. Mac App Store availability follows Apple's separate review process.
+
 ## 2.0.0
 
 **AI Hear 2.0 is a complete rewrite of 1.x.** The original app focused on a live-caption overlay.
