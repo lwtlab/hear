@@ -2,7 +2,7 @@ import {createRequire} from 'node:module';
 import {stopOwnedChild} from './qa-process.mjs';
 import {spawn,execFileSync} from 'node:child_process';
 import {mkdirSync,openSync,closeSync,existsSync,readFileSync,writeFileSync,readdirSync,statSync} from 'node:fs';
-import {resolve,join} from 'node:path';
+import {resolve,join,basename} from 'node:path';
 import {createHash} from 'node:crypto';
 import {createServer} from 'node:net';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -57,6 +57,6 @@ try{
  const detail=await page.evaluate(async()=>{const all=await window.hearApi.listRecordings();return all.length?window.hearApi.getRecording(all[0].id):null;});assert(detail);assert.match(detail.segments.map(s=>s.text).join(' '),/thousands of miles/i);report.recordingId=detail.id;report.phases=phases;report.acceptance.fileInferenceSave='PASS';await page.screenshot({path:join(out,'saved-recording.png')});
  await stop();await start();const reopened=await page.evaluate(id=>window.hearApi.getRecording(id),detail.id);assert(reopened?.segments.length);report.acceptance.restartReopen='PASS';await stop();
  function files(dir){return readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(join(dir,e.name)):e.isFile()?[join(dir,e.name)]:[]);}
- const modelFile=files(join(profile,'models/.versions/tiny')).find(p=>p.endsWith('/'+SINGLE_FILE_MODELS.tiny.repoFile));assert(modelFile);let bytes=readFileSync(modelFile);assert.equal(bytes.length,SINGLE_FILE_MODELS.tiny.sizeBytes);assert.equal(createHash('sha256').update(bytes).digest('hex'),SINGLE_FILE_MODELS.tiny.sha256);bytes[100]^=1;writeFileSync(modelFile,bytes);
+ const modelFile=files(join(profile,'models/.versions/tiny')).find(p=>basename(p)===SINGLE_FILE_MODELS.tiny.repoFile);assert(modelFile);let bytes=readFileSync(modelFile);assert.equal(bytes.length,SINGLE_FILE_MODELS.tiny.sizeBytes);assert.equal(createHash('sha256').update(bytes).digest('hex'),SINGLE_FILE_MODELS.tiny.sha256);bytes[100]^=1;writeFileSync(modelFile,bytes);
  await start();await until(async()=>{const m=await tiny();return !m?.verifying&&m&&!m.downloaded;});await download();assert.equal(createHash('sha256').update(readFileSync(modelFile)).digest('hex'),SINGLE_FILE_MODELS.tiny.sha256);const selftest=await page.evaluate(()=>window.hearApi.runModelSelfTest('tiny','en'));assert(selftest.ok);assert.match(selftest.text,/thousands of miles/i);report.acceptance.modelRepair='PASS-owned-tiny-corruption-redownload-selftest';report.modelSha256=SINGLE_FILE_MODELS.tiny.sha256;report.acceptance.exports='NOT_RUN-native-dialog';report.acceptance.upgrade='NOT_RUN';report.acceptance.physicalAudio='NOT_RUN';if(process.platform==='linux')report.acceptance.appImage='NOT_RUN-this-check-installs-deb-only';report.status='PASS-bounded-checks';
 }catch(e){report.status='FAIL';report.errorName=e.name;throw e;}finally{try{await stop();report.cleanup=true;}catch(e){report.cleanup=false;report.cleanupError=e.name;}writeFileSync(join(out,'report.json'),JSON.stringify(report,null,2)+'\n',{mode:0o600});}
