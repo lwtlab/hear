@@ -66,6 +66,13 @@ jobs:
           persist-credentials: false
           submodules: false
       - run: node ci/assert-sources.mjs
+      - run: node ci/private-step.mjs link app node scripts/link-core.mjs
+      - name: Initialize every recorded Hear release dependency
+        run: node ci/private-step.mjs sources core bash -c 'bash scripts/hear.sh init && bash scripts/hear.sh site && bash scripts/hear.sh native-sources && git submodule update --init -- third_party/llama.cpp-upstream'
+      - name: Check immutable release sources before compilation
+        run: node ci/private-step.mjs source-preflight app/apps/desktop node scripts/release-preflight.mjs --source-sha "$SOURCE_REF"
+      - name: Verify Qwen overlay with LF and Windows CRLF sources
+        run: node ci/private-step.mjs qwen-overlay-test core python3 -B native/qwen3-asr/tests/test_prepare.py
       - uses: pnpm/action-setup@v4
         with:
           package_json_file: core/apps/hear/package.json
@@ -75,13 +82,8 @@ jobs:
         run: |
           sudo apt-get -o Acquire::Retries=2 update -qq
           sudo apt-get install -y --no-install-recommends libasound2-dev libclang-dev libssl-dev libpulse-dev pkg-config libxtst-dev libxrandr-dev libxinerama-dev libxt-dev nasm patchelf
-      - run: node ci/private-step.mjs link app node scripts/link-core.mjs
       - run: node ci/private-step.mjs install app pnpm install --frozen-lockfile
       - run: node ci/private-step.mjs typecheck app pnpm typecheck
-      - name: Initialize every recorded Hear release dependency
-        run: node ci/private-step.mjs sources core bash -c 'bash scripts/hear.sh init && bash scripts/hear.sh site && bash scripts/hear.sh native-sources && git submodule update --init -- third_party/llama.cpp-upstream'
-      - name: Check immutable release sources before compilation
-        run: node ci/private-step.mjs source-preflight app/apps/desktop node scripts/release-preflight.mjs --source-sha "$SOURCE_REF"
       - run: node ci/private-step.mjs core-build app bash scripts/ci-core.sh
       - run: node ci/private-step.mjs asr-build app/apps/desktop bash scripts/build-myserver.sh
       - name: Build locked Qwen runtime
