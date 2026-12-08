@@ -1,0 +1,146 @@
+{
+  "version": "2.1.0",
+  "product": "AIHear",
+  "applicationSource": "100710f2ec163670f40b015954fdf2b2b632a1be",
+  "status": "prepared-for-human-acceptance",
+  "platforms": {
+    "darwin-arm64": {
+      "origin": "local-Developer-ID-signing-and-notarization",
+      "signing": "Developer-ID-notarized-stapled",
+      "qa": {
+        "installation": "PASS-instrumented-production-app",
+        "modelDownloadRepairRestart": "PASS",
+        "qwenGGUFEnglishChineseSelftestAndFileInference": "PASS",
+        "upgradeFromPublished2.0.0": "PASS",
+        "physicalAudio": "NOT_RUN"
+      },
+      "assets": [
+        {
+          "name": "AIHear-2.1.0-arm64-mac.zip",
+          "bytes": 183441893,
+          "sha256": "0f5e4c7d874937f209c2f9fb48742f233784d8a178bacafd6bb2a470b13a08cf"
+        },
+        {
+          "name": "AIHear-2.1.0-arm64-mac.zip.blockmap",
+          "bytes": 185028,
+          "sha256": "264243b04e55aa73ec36e7d4b577e95873398a602881eead50e626134ea4c24e"
+        },
+        {
+          "name": "AIHear-2.1.0-arm64.dmg",
+          "bytes": 185442933,
+          "sha256": "674a9fc7791794fb4eb3aea5dc23670f4117e83ed910fd121f1a03a82448a940"
+        },
+        {
+          "name": "AIHear-2.1.0-arm64.manifest.json",
+          "bytes": 14286,
+          "sha256": "87ff9eb2796c21a685365f6b8e0e322f0acdca4864e115d538dccd2e16dc7326"
+        },
+        {
+          "name": "latest-mac.yml",
+          "bytes": 378,
+          "sha256": "cec497896cb62bf7aa8088e8140bf6c302dc578928fd0a9ac0c5ee37c7c0e494"
+        }
+      ]
+    },
+    "linux-x64": {
+      "workflow": "cd777f7eb08f0bd891b4412c0eefab266454b268",
+      "run": "48132896581",
+      "attempt": "1",
+      "signing": "not-applicable",
+      "qa": {
+        "workflow": "c39a07e859b07482895472db6ad01ef5566c6aa2",
+        "run": "48135044075",
+        "ordinaryLaunch": "PASS",
+        "modelDownloadRepairFileInferenceRestart": "PASS",
+        "uninstallOwnedProfileRetained": "PASS",
+        "physicalAudio": "NOT_RUN",
+        "upgrade": "NOT_RUN"
+      },
+      "appImageQA": {
+        "workflow": "b40928e77be1673b32c9ef06d890b613ed44c691",
+        "run": "48136300762",
+        "status": "PASS-bounded-checks",
+        "rendererSandbox": {
+          "rendererCount": 3,
+          "seccomp": 2,
+          "noNewPrivs": 1,
+          "bypassArguments": false
+        },
+        "namespacePrerequisite": "app-specific-AppImage-userns-permission",
+        "requires": "FUSE 2 and permitted user namespaces; deb recommended on restricted Ubuntu 24.04"
+      },
+      "assets": [
+        {
+          "name": "AIHear-2.1.0-linux-x64.AppImage",
+          "bytes": 160767902,
+          "sha256": "a2b181806ce0b004bd09b7b9dac31768046279aac9a81b1a716eff9d24966e04"
+        },
+        {
+          "name": "AIHear-2.1.0-linux-x64.AppImage.manifest.json",
+          "bytes": 10980,
+          "sha256": "8de53752e6acf704148bc882ff565654ff326959add60286d74f74016297bb7b"
+        },
+        {
+          "name": "AIHear-2.1.0-linux-x64.deb",
+          "bytes": 135930200,
+          "sha256": "4d1f52a9610310257c5afc68e99116ce778d5f4dac771545ba8be8c91f86dce9"
+        },
+        {
+          "name": "AIHear-2.1.0-linux-x64.deb.manifest.json",
+          "bytes": 10975,
+          "sha256": "c54cd1442edabab8407d78d3524e37f8ecbf86e02c948fb40abef6a291fce2c7"
+        },
+        {
+          "name": "latest-linux.yml",
+          "bytes": 541,
+          "sha256": "bc651a277aabca7636cf82281573b620b31041784758786be7af01763c5545fc"
+        }
+      ]
+    },
+    "win32-x64": {
+      "workflow": "4de2fbf4bf522dbaca3ad28557fbaacce84d35a5",
+      "run": "48134105136",
+      "attempt": "1",
+      "signing": "unsigned-authorized",
+      "qa": {
+        "workflow": "174d5962db6d40fff50e589b8147cfc0b7c36eda",
+        "run": "48139426829",
+        "ordinaryLaunch": "PASS",
+        "modelDownloadRepairFileInferenceRestart": "PASS",
+        "uninstallOwnedProfileRetained": "PASS",
+        "physicalAudio": "NOT_RUN",
+        "upgrade": "NOT_RUN"
+      },
+      "windowsDependencyClosure": {
+        "status": "PASS",
+        "files": 65,
+        "mandatoryImports": 569,
+        "appLocalMicrosoftRuntimeImports": 88,
+        "compilerPathRequired": false
+      },
+      "applicationProcessAudioCapture": "UNVERIFIED",
+      "assets": [
+        {
+          "name": "AIHear-2.1.0-windows-x64.exe",
+          "bytes": 123944334,
+          "sha256": "d8b2b84cb97d62d2896539b9a79a46edb799db4f548813aacd73a2727da10fb0"
+        },
+        {
+          "name": "AIHear-2.1.0-windows-x64.exe.blockmap",
+          "bytes": 130784,
+          "sha256": "9ced269f6f77dea570a7d7bd76d7e75f11a8d4039acd645b42c5efee0db174c7"
+        },
+        {
+          "name": "AIHear-2.1.0-windows-x64.exe.manifest.json",
+          "bytes": 14104,
+          "sha256": "222542532c03fb96698d9c4cec0a0b15a8402ba0ca4ea70244980442bba4d5b8"
+        },
+        {
+          "name": "latest.yml",
+          "bytes": 353,
+          "sha256": "114612c5f19058717325e3f2b91aac58b88f8adbc2374820f1c89d44eceb1703"
+        }
+      ]
+    }
+  }
+}
