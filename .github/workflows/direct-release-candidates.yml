@@ -2,13 +2,19 @@ name: Hear direct release candidates
 run-name: Hear direct ${{ inputs.source_ref }}
 on:
   push:
-    branches: [ci/hear-2.1.0-release]
+    branches: [ci/hear-2.1.0-release, ci/hear-2.1.0-lf]
   workflow_dispatch:
     inputs:
       source_ref:
         description: Full immutable lwt-core source SHA
         required: true
         type: string
+      target:
+        description: Native target to build
+        required: true
+        default: all
+        type: choice
+        options: [all, windows, linux]
 permissions:
   contents: read
 jobs:
@@ -17,9 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { id: linux-x64, os: ubuntu-24.04 }
-          - { id: win32-x64, os: windows-2025 }
+        include: ${{ fromJSON(inputs.target == 'windows' && '[{"id":"win32-x64","os":"windows-2025"}]' || inputs.target == 'linux' && '[{"id":"linux-x64","os":"ubuntu-24.04"}]' || '[{"id":"linux-x64","os":"ubuntu-24.04"},{"id":"win32-x64","os":"windows-2025"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 150
     defaults:
@@ -51,6 +55,8 @@ jobs:
           encryptLog(Buffer.from('preflight'), process.env.HEAR_LOG_PUBLIC_KEY);
           appendFileSync(process.env.GITHUB_ENV, `APP_REF=${process.env.SOURCE_REF}\nCORE_REF=${process.env.SOURCE_REF}\n`);
           JS
+      - name: Use canonical LF source checkouts
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
           repository: lwtlab/lwt-core
@@ -72,13 +78,14 @@ jobs:
       - run: node ci/private-step.mjs link app node scripts/link-core.mjs
       - run: node ci/private-step.mjs install app pnpm install --frozen-lockfile
       - run: node ci/private-step.mjs typecheck app pnpm typecheck
-      - name: Native source initialization
-        run: node ci/private-step.mjs sources core bash scripts/hear.sh native-sources
+      - name: Initialize every recorded Hear release dependency
+        run: node ci/private-step.mjs sources core bash -c 'bash scripts/hear.sh init && bash scripts/hear.sh site && bash scripts/hear.sh native-sources && git submodule update --init -- third_party/llama.cpp-upstream'
+      - name: Check immutable release sources before compilation
+        run: node ci/private-step.mjs source-preflight app/apps/desktop node scripts/release-preflight.mjs --source-sha "$SOURCE_REF"
       - run: node ci/private-step.mjs core-build app bash scripts/ci-core.sh
       - run: node ci/private-step.mjs asr-build app/apps/desktop bash scripts/build-myserver.sh
       - name: Build locked Qwen runtime
         run: |
-          node ci/private-step.mjs qwen-source core git submodule update --init -- third_party/llama.cpp-upstream
           node ci/private-step.mjs qwen-build core node scripts/build-reader-llama.mjs --backend cpu
       - uses: msys2/setup-msys2@v2
         if: runner.os == 'Windows'
