@@ -40,7 +40,7 @@ jobs:
           submodules: false
       - run: node ci/private-step.mjs sources core git submodule update --init --recursive -- apps/hear/apps/desktop/vendor/whisper.cpp
       - name: Configure the exact pinned server source without compiling
-        run: node ci/private-step.mjs configure core cmake -S apps/hear/apps/desktop/vendor/whisper.cpp -B .artifacts/windows-source-probe -DGGML_METAL=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_EXAMPLES=ON -DWHISPER_BUILD_TESTS=OFF -DWHISPER_SDL2=OFF
+        run: node ci/private-step.mjs configure core cmake -S apps/hear/apps/desktop/scripts/myserver -B .artifacts/windows-source-probe -DGGML_METAL=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_EXAMPLES=ON -DWHISPER_BUILD_TESTS=OFF -DWHISPER_SDL2=OFF
       - name: Record exact source changes
         if: always()
         run: node ci/private-step.mjs source-state core bash -c 'git status --porcelain=v1 --untracked-files=all; git -C apps/hear/apps/desktop/vendor/whisper.cpp diff --numstat; git -C apps/hear/apps/desktop/vendor/whisper.cpp diff --ignore-space-at-eol --stat'
