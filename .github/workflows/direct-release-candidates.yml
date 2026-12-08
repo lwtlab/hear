@@ -83,6 +83,9 @@ jobs:
           sudo apt-get -o Acquire::Retries=2 update -qq
           sudo apt-get install -y --no-install-recommends libasound2-dev libclang-dev libssl-dev libpulse-dev pkg-config libxtst-dev libxrandr-dev libxinerama-dev libxt-dev nasm patchelf
       - run: node ci/private-step.mjs install app pnpm install --frozen-lockfile
+      - name: Preserve AppImage sandboxing with the pinned delivery patch
+        if: runner.os == 'Linux'
+        run: node ci/private-step.mjs appimage-toolchain app/apps/desktop node "$GITHUB_WORKSPACE/ci/prepare-appimage-builder.mjs"
       - run: node ci/private-step.mjs typecheck app pnpm typecheck
       - run: node ci/private-step.mjs core-build app bash scripts/ci-core.sh
       - run: node ci/private-step.mjs asr-build app/apps/desktop bash scripts/build-myserver.sh
