@@ -14,7 +14,8 @@ export async function stopOwnedChild(child, timeoutMs = 20000) {
       // TerminateProcess alone leaves native ASR descendants holding DLLs open.
       const tree = new Promise(resolve => execFile(join(process.env.SystemRoot,'System32/taskkill.exe'),
         ['/PID',String(child.pid),'/T','/F'], {timeout:timeoutMs}, resolve));
-      await Promise.all([exited, tree]);
+      const [, error] = await Promise.all([exited, tree]);
+      if (error && error.code !== 128) throw error;
     } else {
       child.kill('SIGTERM');
       await exited;
