@@ -87,6 +87,8 @@ jobs:
       - name: Build locked Qwen runtime
         run: |
           node ci/private-step.mjs qwen-build core node scripts/build-reader-llama.mjs --backend cpu
+      - name: Record source state after native builds
+        run: node ci/private-step.mjs source-state-native core git status --porcelain=v1 --untracked-files=all
       - uses: msys2/setup-msys2@v2
         if: runner.os == 'Windows'
         with:
@@ -106,6 +108,8 @@ jobs:
       - name: Linux LGPL decoder
         if: runner.os == 'Linux'
         run: node ci/private-step.mjs ffmpeg-build app/apps/desktop bash scripts/build-ffmpeg-lgpl.sh
+      - name: Record source state after decoder build
+        run: node ci/private-step.mjs source-state-decoder core git status --porcelain=v1 --untracked-files=all
       - name: Build official product installers without publishing
         run: node ci/private-step.mjs package app pnpm --filter @hear2/desktop release:direct
       - name: Collect explicit installers and source-bound manifests
