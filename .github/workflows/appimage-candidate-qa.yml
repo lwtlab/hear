@@ -1,0 +1,126 @@
+name: Production AppImage candidate QA
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_run:
+        required: true
+        type: string
+      candidate_attempt:
+        required: true
+        default: '1'
+        type: string
+      source_sha:
+        required: true
+        type: string
+      candidate_workflow:
+        required: true
+        type: string
+  push:
+    branches: [release/hear-2.1.0-pages]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  appimage:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    env:
+      CANDIDATE_RUN: ${{ inputs.candidate_run }}
+      CANDIDATE_ATTEMPT: ${{ inputs.candidate_attempt }}
+      CANDIDATE_WORKFLOW: ${{ inputs.candidate_workflow }}
+      SOURCE_SHA: ${{ inputs.source_sha }}
+      HEAR_LOG_PUBLIC_KEY: ${{ secrets.HEAR_LOG_PUBLIC_KEY }}
+      QA_FORMAT: AppImage
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.0
+      - name: Verify exact successful upstream platform job
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node ci/qa-direct-preflight.mjs
+      - uses: actions/download-artifact@v4
+        with:
+          name: hear-direct-linux-x64-${{ inputs.candidate_run }}-${{ inputs.candidate_attempt }}
+          path: candidate
+          run-id: ${{ inputs.candidate_run }}
+          github-token: ${{ github.token }}
+      - run: node ci/qa-direct-preflight.mjs --assets
+      - run: npm install --prefix qa-deps --ignore-scripts --no-audit --no-fund playwright-core@1.61.1
+      - name: Prepare FUSE and the approved bundled sample
+        run: |
+          sudo apt-get -o Acquire::Retries=2 update -qq
+          sudo apt-get install -y --no-install-recommends libfuse2t64 xvfb x11-utils dbus-x11 fonts-noto-cjk pulseaudio-utils libpulse0
+          test -c /dev/fuse
+          chmod +x candidate/AIHear-2.1.0-linux-x64.AppImage
+          appimage="$GITHUB_WORKSPACE/candidate/AIHear-2.1.0-linux-x64.AppImage"
+          mkdir "$RUNNER_TEMP/hear-appimage-sample"
+          (cd "$RUNNER_TEMP/hear-appimage-sample" && "$appimage" --appimage-extract 'resources/resources/samples/en.wav')
+          echo "QA_EXECUTABLE=$appimage" >> "$GITHUB_ENV"
+          echo "QA_SAMPLE_PATH=$RUNNER_TEMP/hear-appimage-sample/squashfs-root/resources/resources/samples/en.wav" >> "$GITHUB_ENV"
+      - name: Configure only this AppImage's namespace permission on restricted Ubuntu
+        run: |
+          if test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || echo 0)" = 1; then
+            cat > "$RUNNER_TEMP/hear-appimage-profile" <<'PROFILE'
+          abi <abi/4.0>,
+          include <tunables/global>
+          profile hear-appimage-qa /tmp/.mount_AIHear*/aihear flags=(unconfined) {
+            userns,
+          }
+          PROFILE
+            sudo install -m 644 "$RUNNER_TEMP/hear-appimage-profile" /etc/apparmor.d/hear-appimage-qa
+            sudo apparmor_parser --replace --write-cache --skip-read-cache /etc/apparmor.d/hear-appimage-qa
+            echo 'QA_APPARMOR_PROFILE=app-specific-AppImage-userns-permission' >> "$GITHUB_ENV"
+          fi
+      - name: Run the original AppImage wrapper with sandboxing enabled
+        run: dbus-run-session -- xvfb-run -a node ci/qa-direct.mjs > "$RUNNER_TEMP/hear-private.log" 2>&1
+      - name: Remove only the owned portable image and retain its isolated profile
+        if: always()
+        run: |
+          if test -n "$QA_EXECUTABLE"; then rm -f -- "$QA_EXECUTABLE"; fi
+          node --input-type=module <<'JS'
+          import {existsSync,readFileSync,writeFileSync} from 'node:fs';
+          if(existsSync('qa-results/report.json')){
+            const r=JSON.parse(readFileSync('qa-results/report.json'));
+            if(existsSync(process.env.QA_EXECUTABLE))throw Error('Portable image remains');
+            r.acceptance.uninstall='PASS-owned-portable-image-removal';r.ownedProfileRetained=existsSync('qa-results/profile');
+            writeFileSync('qa-results/report.json',JSON.stringify(r,null,2)+'\n');
+          }
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hear-appimage-qa-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            qa-results/report.json
+            qa-results/*.png
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Retain only owned QA child logs inside encrypted diagnostics
+        if: always()
+        run: |
+          node --input-type=module <<'JS'
+          import {existsSync,readFileSync,appendFileSync} from 'node:fs';
+          import {join} from 'node:path';
+          for(const name of ['ordinary.log','launch.log']){
+            const file=join('qa-results',name);
+            if(existsSync(file))appendFileSync(join(process.env.RUNNER_TEMP,'hear-private.log'),'\n--- owned QA '+name+' ---\n'+readFileSync(file,'utf8'),{mode:0o600});
+          }
+          JS
+      - name: Encrypt product diagnostics
+        if: always()
+        run: node ci/seal-log.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hear-appimage-qa-encrypted-${{ github.run_id }}-${{ github.run_attempt }}
+          path: diagnostics/*.enc.json
+          retention-days: 7
+          if-no-files-found: ignore

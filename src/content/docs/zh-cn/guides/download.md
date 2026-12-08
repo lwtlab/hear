@@ -15,7 +15,7 @@ description: AIHear 分发渠道与安装要求。
 
 Windows 安装器未签名，系统可能显示未知发布者或 SmartScreen 提示。应用／进程树系统音采集仍未验收，使用前须在目标机器验证。不承诺旧版 1.x Windows 压缩包能自动升级到本版。
 
-Linux 需要可用且兼容 PulseAudio 的音频服务。AppImage 还需要宿主支持 FUSE，不能用 deb 的依赖安装结果代替 AppImage 兼容性验收。请勿通过关闭 Electron sandbox 绕过安装问题。
+Linux 需要可用且兼容 PulseAudio 的音频服务。Ubuntu 24.04 优先使用 deb 安装器，它会为应用配置命名空间权限。AppImage 需要 FUSE 2 和可用的非特权用户命名空间；受限 AppArmor 策略需要针对该应用的例外配置。沙盒不可用时，AppImage 将拒绝启动。请勿通过关闭 Electron sandbox 绕过安装问题。
 
 本轮 macOS 候选不支持 Intel Mac。GGUF 语音模型用于实时字幕前，请先验证目标机器上的性能。
 

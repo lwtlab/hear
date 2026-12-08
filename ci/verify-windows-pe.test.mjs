@@ -1,0 +1,5 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';
+import {peImports} from './verify-windows-pe.mjs';
+function fixture(name){const b=Buffer.alloc(1024);b.write('MZ');b.writeUInt32LE(64,60);b.write('PE\0\0',64,'ascii');b.writeUInt16LE(1,70);b.writeUInt16LE(240,84);b.writeUInt16LE(0x20b,88);b.writeUInt32LE(0x1000,208);const section=328;b.writeUInt32LE(0x1000,section+12);b.writeUInt32LE(512,section+16);b.writeUInt32LE(512,section+20);b.writeUInt32LE(0x1080,524);b.write(name,640,'ascii');return b;}
+test('PE import inspection resolves section RVAs and detects the real zlib import',()=>{assert.deepEqual(peImports(fixture('libz-1.dll')),['libz-1.dll']);assert.deepEqual(peImports(fixture('VCRUNTIME140_1.dll')),['VCRUNTIME140_1.dll']);});
+test('malformed/truncated imports fail closed; ordinary non-PE assets are skipped',()=>{assert.deepEqual(peImports(Buffer.from('text')),[]);const bad=fixture('../wrong.dll');assert.throws(()=>peImports(bad),/Unsafe/);assert.throws(()=>peImports(fixture('z.dll').subarray(0,530)),/Truncated/);});

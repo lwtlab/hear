@@ -124,6 +124,17 @@ jobs:
             qa-results/*.png
           retention-days: 14
           if-no-files-found: ignore
+      - name: Retain only owned QA child logs inside encrypted diagnostics
+        if: always()
+        run: |
+          node --input-type=module <<'JS'
+          import {existsSync,readFileSync,appendFileSync} from 'node:fs';
+          import {join} from 'node:path';
+          for(const name of ['ordinary.log','launch.log']){
+            const file=join('qa-results',name);
+            if(existsSync(file))appendFileSync(join(process.env.RUNNER_TEMP,'hear-private.log'),'\n--- owned QA '+name+' ---\n'+readFileSync(file,'utf8'),{mode:0o600});
+          }
+          JS
       - name: Encrypt product diagnostics
         if: always()
         run: node ci/seal-log.mjs

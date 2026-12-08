@@ -15,7 +15,7 @@ These links are prepared for the 2.1.0 release. Candidate validation and publica
 
 The Windows installer is unsigned. Windows may show an unknown-publisher or SmartScreen prompt. Application/process-tree system audio capture remains unverified; do not rely on it until it has been checked on your machine. No automatic upgrade from the old 1.x Windows archive is promised.
 
-Linux needs a working PulseAudio-compatible audio service. AppImage also needs its host's FUSE support; deb dependencies do not establish AppImage compatibility. Do not disable the Electron sandbox to work around an installation problem.
+Linux needs a working PulseAudio-compatible audio service. On Ubuntu 24.04, use the deb installer, which configures the app's namespace permission. AppImage requires FUSE 2 and permitted unprivileged user namespaces; a restricted AppArmor policy needs an app-specific exception. The AppImage will refuse to start if a working sandbox is unavailable. Do not disable the Electron sandbox to work around an installation problem.
 
 Intel Macs are not supported by the 2.1.0 macOS candidate. GGUF speech recognition performance must be checked on the target machine before use for live captions.
 
