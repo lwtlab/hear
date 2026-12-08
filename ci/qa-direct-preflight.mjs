@@ -10,6 +10,11 @@ if(process.argv.includes('--assets')) {
  const r=await fetch('https://api.github.com/repos/lwtlab/hear/actions/runs/'+run+'/attempts/'+attempt,{headers:{Authorization:'Bearer '+process.env.GH_TOKEN,Accept:'application/vnd.github+json'}});
  if(!r.ok)throw Error('Upstream run lookup failed: '+r.status);
  const c=await r.json();
- if(c.head_sha!==workflow||c.status!=='completed'||c.conclusion!=='success'||c.path!=='.github/workflows/direct-release-candidates.yml'||c.event!=='workflow_dispatch'||String(c.run_attempt)!==attempt)throw Error('Expected a successful exact candidate workflow/run/attempt');
- console.log('Trusted upstream candidate run verified');
+ if(c.head_sha!==workflow||c.status!=='completed'||c.path!=='.github/workflows/direct-release-candidates.yml'||c.event!=='workflow_dispatch'||String(c.run_attempt)!==attempt)throw Error('Expected a successful exact candidate workflow/run/attempt');
+ const jobsResponse=await fetch('https://api.github.com/repos/lwtlab/hear/actions/runs/'+run+'/attempts/'+attempt+'/jobs?per_page=100',{headers:{Authorization:'Bearer '+process.env.GH_TOKEN,Accept:'application/vnd.github+json'}});
+ if(!jobsResponse.ok)throw Error('Upstream jobs lookup failed');
+ const jobs=await jobsResponse.json(),platform=process.platform+'-'+process.arch;
+ const matching=jobs.jobs.filter(j=>j.name.startsWith('package ('+platform+','));
+ if(matching.length!==1||matching[0].status!=='completed'||matching[0].conclusion!=='success')throw Error('Exact platform packaging job did not pass');
+ console.log('Trusted successful platform job/run/attempt verified');
 }

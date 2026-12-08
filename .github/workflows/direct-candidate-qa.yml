@@ -15,6 +15,12 @@ on:
       candidate_workflow:
         required: true
         type: string
+      target:
+        description: Installed platform to verify
+        required: true
+        default: all
+        type: choice
+        options: [all, windows, linux]
   push:
     branches: [release/hear-2.1.0-pages]
 permissions:
@@ -26,9 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { id: linux-x64, os: ubuntu-24.04 }
-          - { id: win32-x64, os: windows-2025 }
+        include: ${{ fromJSON(inputs.target == 'windows' && '[{"id":"win32-x64","os":"windows-2025"}]' || inputs.target == 'linux' && '[{"id":"linux-x64","os":"ubuntu-24.04"}]' || '[{"id":"linux-x64","os":"ubuntu-24.04"},{"id":"win32-x64","os":"windows-2025"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     defaults:
