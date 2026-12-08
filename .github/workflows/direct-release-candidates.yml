@@ -1,44 +1,27 @@
-name: Hear direct release candidates
-run-name: Hear direct ${{ inputs.source_ref }}
+name: Windows source mutation diagnosis
 on:
-  push:
-    branches: [ci/hear-2.1.0-release, ci/hear-2.1.0-lf]
   workflow_dispatch:
     inputs:
       source_ref:
-        description: Full immutable lwt-core source SHA
         required: true
         type: string
       target:
-        description: Native target to build
-        required: true
-        default: all
-        type: choice
-        options: [all, windows, linux]
+        required: false
+        type: string
 permissions:
   contents: read
 jobs:
-  package:
-    if: github.event_name == 'workflow_dispatch'
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(inputs.target == 'windows' && '[{"id":"win32-x64","os":"windows-2025"}]' || inputs.target == 'linux' && '[{"id":"linux-x64","os":"ubuntu-24.04"}]' || '[{"id":"linux-x64","os":"ubuntu-24.04"},{"id":"win32-x64","os":"windows-2025"}]') }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 150
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 15
     defaults:
       run:
         shell: bash
     env:
-      SOURCE_REF: ${{ inputs.source_ref }}
       SOURCE_LAYOUT: monorepo
       HEAR_APP_PATH: core/apps/hear
       HEAR_CORE_DIR: ${{ github.workspace }}/core
-      HEAR_RELEASE_SOURCE_SHA: ${{ inputs.source_ref }}
-      HEAR_ALLOW_UNSIGNED_WINDOWS: '1'
       HEAR_LOG_PUBLIC_KEY: ${{ secrets.HEAR_LOG_PUBLIC_KEY }}
-      ELECTRON_MIRROR: https://github.com/electron/electron/releases/download/
-      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -46,87 +29,28 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24.22.0
-      - name: Validate immutable source and encrypted diagnostics
-        run: |
-          node --input-type=module <<'JS'
-          import { appendFileSync } from 'node:fs';
-          import { encryptLog } from './ci/log-crypto.mjs';
-          if (!/^[a-f0-9]{40}$/.test(process.env.SOURCE_REF)) throw Error('Full source SHA required');
-          encryptLog(Buffer.from('preflight'), process.env.HEAR_LOG_PUBLIC_KEY);
-          appendFileSync(process.env.GITHUB_ENV, `APP_REF=${process.env.SOURCE_REF}\nCORE_REF=${process.env.SOURCE_REF}\n`);
-          JS
-      - name: Use canonical LF source checkouts
-        run: git config --global core.autocrlf false
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
           repository: lwtlab/lwt-core
-          ref: ${{ env.SOURCE_REF }}
+          ref: ${{ inputs.source_ref }}
           path: core
           ssh-key: ${{ secrets.HEAR_CORE_SOURCE_SSH_KEY }}
           persist-credentials: false
           submodules: false
-      - run: node ci/assert-sources.mjs
-      - run: node ci/private-step.mjs link app node scripts/link-core.mjs
-      - name: Initialize every recorded Hear release dependency
-        run: node ci/private-step.mjs sources core bash -c 'git config --local submodule.aspeak.url https://github.com/XUJiahua/aspeak.git && git config --local submodule.srtparse.url https://github.com/XUJiahua/srtparse.git && bash scripts/hear.sh init && bash scripts/hear.sh site && bash scripts/hear.sh native-sources && git submodule update --init -- third_party/llama.cpp-upstream'
-      - name: Check immutable release sources before compilation
-        run: node ci/private-step.mjs source-preflight app/apps/desktop node scripts/release-preflight.mjs --source-sha "$SOURCE_REF"
-      - uses: pnpm/action-setup@v4
-        with:
-          package_json_file: core/apps/hear/package.json
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Linux build dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get -o Acquire::Retries=2 update -qq
-          sudo apt-get install -y --no-install-recommends libasound2-dev libclang-dev libssl-dev libpulse-dev pkg-config libxtst-dev libxrandr-dev libxinerama-dev libxt-dev nasm patchelf
-      - run: node ci/private-step.mjs install app pnpm install --frozen-lockfile
-      - run: node ci/private-step.mjs typecheck app pnpm typecheck
-      - run: node ci/private-step.mjs core-build app bash scripts/ci-core.sh
-      - run: node ci/private-step.mjs asr-build app/apps/desktop bash scripts/build-myserver.sh
-      - name: Build locked Qwen runtime
-        run: |
-          node ci/private-step.mjs qwen-build core node scripts/build-reader-llama.mjs --backend cpu
-      - name: Record source state after native builds
-        run: node ci/private-step.mjs source-state-native core git status --porcelain=v1 --untracked-files=all
-      - uses: msys2/setup-msys2@v2
-        if: runner.os == 'Windows'
-        with:
-          msystem: UCRT64
-          path-type: inherit
-          install: >-
-            make nasm diffutils
-            mingw-w64-ucrt-x86_64-gcc
-            mingw-w64-ucrt-x86_64-cmake
-            mingw-w64-ucrt-x86_64-ninja
-            mingw-w64-ucrt-x86_64-pkgconf
-            mingw-w64-ucrt-x86_64-zlib
-      - name: Windows LGPL decoder
-        if: runner.os == 'Windows'
-        shell: msys2 {0}
-        run: node ci/private-step.mjs ffmpeg-build app/apps/desktop bash scripts/build-ffmpeg-lgpl.sh
-      - name: Linux LGPL decoder
-        if: runner.os == 'Linux'
-        run: node ci/private-step.mjs ffmpeg-build app/apps/desktop bash scripts/build-ffmpeg-lgpl.sh
-      - name: Record source state after decoder build
-        run: node ci/private-step.mjs source-state-decoder core git status --porcelain=v1 --untracked-files=all
-      - name: Build official product installers without publishing
-        run: node ci/private-step.mjs package app pnpm --filter @hear2/desktop release:direct
-      - name: Collect explicit installers and source-bound manifests
-        run: node ci/collect-direct.mjs
-      - uses: actions/upload-artifact@v4
-        with:
-          name: hear-direct-${{ matrix.id }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: direct-candidate/
-          retention-days: 14
-          if-no-files-found: error
+      - run: node ci/private-step.mjs sources core git submodule update --init --recursive -- apps/hear/apps/desktop/vendor/whisper.cpp
+      - name: Configure the exact pinned server source without compiling
+        run: node ci/private-step.mjs configure core cmake -S apps/hear/apps/desktop/vendor/whisper.cpp -B .artifacts/windows-source-probe -DGGML_METAL=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_EXAMPLES=ON -DWHISPER_BUILD_TESTS=OFF -DWHISPER_SDL2=OFF
+      - name: Record exact source changes
+        if: always()
+        run: node ci/private-step.mjs source-state core bash -c 'git status --porcelain=v1 --untracked-files=all; git -C apps/hear/apps/desktop/vendor/whisper.cpp diff --numstat; git -C apps/hear/apps/desktop/vendor/whisper.cpp diff --ignore-space-at-eol --stat'
       - name: Encrypt diagnostics
         if: always()
         run: node ci/seal-log.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: hear-direct-encrypted-${{ matrix.id }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: hear-windows-source-probe-${{ github.run_id }}-${{ github.run_attempt }}
           path: diagnostics/*.enc.json
           retention-days: 7
-          if-no-files-found: ignore
+          if-no-files-found: error
