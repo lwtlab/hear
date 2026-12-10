@@ -1,5 +1,7 @@
 name: Hear SenseVoice CUDA numerical diagnostic
 on:
+  push:
+    branches: [ci/hear-2.1.0-sv-diagnostic]
   workflow_dispatch:
     inputs:
       source_ref:
@@ -16,7 +18,7 @@ jobs:
       run:
         shell: bash
     env:
-      SOURCE_REF: ${{ inputs.source_ref }}
+      SOURCE_REF: ${{ inputs.source_ref || '89d5c407f277be189a2975595672e67335fb2883' }}
       SOURCE_LAYOUT: monorepo
       HEAR_APP_PATH: core/apps/hear
       HEAR_CORE_DIR: ${{ github.workspace }}/core
@@ -44,7 +46,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: lwtlab/lwt-core
-          ref: ${{ inputs.source_ref }}
+          ref: ${{ env.SOURCE_REF }}
           path: core
           ssh-key: ${{ secrets.HEAR_CORE_SOURCE_SSH_KEY }}
           persist-credentials: false
