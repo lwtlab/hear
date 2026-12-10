@@ -76,6 +76,9 @@ jobs:
         run: node ci/private-step.mjs source-preflight app/apps/desktop node scripts/release-preflight.mjs --source-sha "$SOURCE_REF"
       - name: Verify Qwen overlay with LF and Windows CRLF sources
         run: node ci/private-step.mjs qwen-overlay-test core python3 -B native/qwen3-asr/tests/test_prepare.py
+      - name: Verify relocatable Linux CUDA linking before native compilation
+        if: runner.os == 'Linux'
+        run: node ci/private-step.mjs qwen-link-test core python3 -B native/qwen3-asr/tests/test_cuda_linkage.py
       - uses: pnpm/action-setup@v4
         with:
           package_json_file: core/apps/hear/package.json
