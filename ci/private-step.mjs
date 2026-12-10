@@ -9,7 +9,7 @@ const paths = sourcePaths();
 const actualCwd = cwd === 'app' ? paths.app : cwd === 'app/apps/desktop' ? join(paths.app, 'apps/desktop') : cwd;
 const log = join(process.env.RUNNER_TEMP, 'hear-private.log');
 appendFileSync(log, `\n--- ${phase} ---\n`, { mode: 0o600 });
-const child = spawn(command, args, { shell: process.platform === 'win32' && command === 'pnpm', cwd: resolve(actualCwd), env: compilerEnvironment(process.env), stdio: ['ignore', 'pipe', 'pipe'] });
+const child = spawn(command, args, { shell: process.platform === 'win32' && command === 'pnpm', cwd: resolve(actualCwd), env: compilerEnvironment(process.env, process.platform, phase), stdio: ['ignore', 'pipe', 'pipe'] });
 for (const stream of [child.stdout, child.stderr]) stream.on('data', chunk => appendFileSync(log, chunk));
 child.on('error', e => appendFileSync(log, `${e.stack}\n`));
 const status = await new Promise(resolve => child.once('close', resolve));
