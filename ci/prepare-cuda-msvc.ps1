@@ -8,8 +8,14 @@ $tools = Get-ChildItem -LiteralPath (Join-Path $installation 'VC\Tools\MSVC') -D
 if (!$tools) { throw 'CUDA-compatible MSVC v143 toolset unavailable' }
 $toolset = ($tools.Name -split '\.')[0..1] -join '.'
 $devcmd = Join-Path $installation 'Common7\Tools\VsDevCmd.bat'
-$environment = & cmd.exe /s /c "`"`"$devcmd`" -no_logo -arch=x64 -host_arch=x64 -vcvars_ver=$toolset >nul && set`""
-if ($LASTEXITCODE -ne 0) { throw 'Cannot initialize MSVC build environment' }
+# A batch file avoids PowerShell 7 / cmd.exe disagreement about nested quotes
+# in Program Files paths. Keep it task-owned and remove it after env capture.
+$batch = Join-Path $env:RUNNER_TEMP ('hear-cuda-msvc-' + [guid]::NewGuid().ToString('N') + '.cmd')
+try {
+  @('@echo off', "call `"$devcmd`" -no_logo -arch=x64 -host_arch=x64 -vcvars_ver=$toolset >nul", 'if errorlevel 1 exit /b %errorlevel%', 'set') | Set-Content -LiteralPath $batch -Encoding ascii
+  $environment = & $env:ComSpec /d /c $batch
+  if ($LASTEXITCODE -ne 0) { throw 'Cannot initialize MSVC build environment' }
+} finally { Remove-Item -LiteralPath $batch -ErrorAction SilentlyContinue }
 foreach ($line in $environment) {
   $parts = $line -split '=', 2
   if ($parts.Length -eq 2 -and $parts[0] -in @('PATH','INCLUDE','LIB','LIBPATH','VCToolsInstallDir','VCINSTALLDIR','VSINSTALLDIR','WindowsSdkDir','WindowsSDKVersion','VCToolsVersion')) {
