@@ -20,7 +20,7 @@ cmake = ['cmake', '-B', str(build), '-S', str(root / 'apps/hear/apps/desktop/scr
 subprocess.run(cmake, check=True)
 files = [source / 'SenseVoice.cpp/sense-voice/csrc' / ('sense-voice-' + name + '.cc')
          for name in ['encoder', 'decoder']]
-originals = {p: p.read_text() for p in files}
+originals = {p: p.read_text(encoding='utf-8') for p in files}
 records = []
 for mode in ['baseline', 'fp32']:
     if mode == 'fp32':
@@ -32,7 +32,7 @@ for mode in ['baseline', 'fp32']:
         ''' + needle
         for path, content in originals.items():
             assert content.count(needle) == 1, str(path)
-            path.write_text(content.replace(needle, replacement))
+            path.write_text(content.replace(needle, replacement), encoding='utf-8', newline='\n')
     subprocess.run(['cmake', '--build', str(build), '--target', 'myserver-sv', '-j', '4'], check=True)
     binary = build / 'bin/myserver-sv.exe'
     target = output / ('myserver-sv-' + mode + '.exe')
@@ -41,5 +41,5 @@ for mode in ['baseline', 'fp32']:
                     'source': os.environ['SOURCE_REF'], 'architecture': '89-real',
                     'diagnosticOnly': True, 'notAReleaseCandidate': True})
 for path, content in originals.items():
-    path.write_text(content)
+    path.write_text(content, encoding='utf-8', newline='\n')
 (output / 'manifest.json').write_text(json.dumps(records, indent=2) + '\n')
