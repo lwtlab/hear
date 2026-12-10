@@ -96,21 +96,6 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./ci/prepare-cuda-msvc.ps1
-      - name: Install hash-pinned portable CUDA compiler and redistribution inputs
-        run: node ci/private-step.mjs cuda-toolkit core python scripts/setup-cuda-toolkit.py --destination "$RUNNER_TEMP/hear-cuda-toolkit" --cache "$RUNNER_TEMP/hear-cuda-downloads"
-      - name: Prepare app-local Microsoft runtime dependencies
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: ./ci/prepare-windows-runtime.ps1
-      - name: Add explicit runtime inputs to the pinned Windows builder
-        if: runner.os == 'Windows'
-        run: node ci/private-step.mjs windows-toolchain app/apps/desktop node "$GITHUB_WORKSPACE/ci/prepare-windows-builder.mjs"
-      - run: node ci/private-step.mjs typecheck app pnpm typecheck
-      - run: node ci/private-step.mjs core-build app bash scripts/ci-core.sh
-      - run: node ci/private-step.mjs asr-build app/apps/desktop bash scripts/build-myserver.sh
-      - name: Build locked Qwen runtime
-        run: |
-          node ci/private-step.mjs qwen-build core node scripts/build-reader-llama.mjs --backend cuda
       - uses: msys2/setup-msys2@v2
         if: runner.os == 'Windows'
         with:
@@ -133,6 +118,21 @@ jobs:
         run: |
           cp "$MINGW_PREFIX/bin/libz-1.dll" core/apps/hear/apps/desktop/.cache/ffmpeg-lgpl/dist/bin/
           node ci/private-step.mjs ffmpeg-runtime app/apps/desktop node "$GITHUB_WORKSPACE/ci/verify-windows-decoder.mjs"
+      - name: Install hash-pinned portable CUDA compiler and redistribution inputs
+        run: node ci/private-step.mjs cuda-toolkit core python scripts/setup-cuda-toolkit.py --destination "$RUNNER_TEMP/hear-cuda-toolkit" --cache "$RUNNER_TEMP/hear-cuda-downloads"
+      - name: Prepare app-local Microsoft runtime dependencies
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./ci/prepare-windows-runtime.ps1
+      - name: Add explicit runtime inputs to the pinned Windows builder
+        if: runner.os == 'Windows'
+        run: node ci/private-step.mjs windows-toolchain app/apps/desktop node "$GITHUB_WORKSPACE/ci/prepare-windows-builder.mjs"
+      - run: node ci/private-step.mjs typecheck app pnpm typecheck
+      - run: node ci/private-step.mjs core-build app bash scripts/ci-core.sh
+      - run: node ci/private-step.mjs asr-build app/apps/desktop bash scripts/build-myserver.sh
+      - name: Build locked Qwen runtime
+        run: |
+          node ci/private-step.mjs qwen-build core node scripts/build-reader-llama.mjs --backend cuda
       - name: Linux LGPL decoder
         if: runner.os == 'Linux'
         run: node ci/private-step.mjs ffmpeg-build app/apps/desktop bash scripts/build-ffmpeg-lgpl.sh
