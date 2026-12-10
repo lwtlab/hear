@@ -23,4 +23,7 @@ foreach ($line in $environment) {
   }
 }
 'CMAKE_GENERATOR=Ninja' | Out-File -LiteralPath $env:GITHUB_ENV -Append -Encoding utf8
+$compilerBin = Join-Path $tools.FullName 'bin\Hostx64\x64'
+"HEAR_CI_MSVC_BIN=$compilerBin" | Out-File -LiteralPath $env:GITHUB_ENV -Append -Encoding utf8
+"CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=$(Join-Path $compilerBin 'link.exe')" | Out-File -LiteralPath $env:GITHUB_ENV -Append -Encoding utf8
 Write-Output "Prepared Visual Studio 2022 with MSVC $($tools.Name) for CUDA 12.8"
