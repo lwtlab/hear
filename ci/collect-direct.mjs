@@ -4,6 +4,7 @@ import { copyFileSync, lstatSync, mkdirSync, readFileSync, readdirSync, writeFil
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sourcePaths } from './dispatch.mjs';
+import { requireCudaManifest } from './cuda-candidate.mjs';
 
 export function directAssets({ release, version, platform, source }) {
   const windows = platform === 'win32-x64';
@@ -19,6 +20,7 @@ export function directAssets({ release, version, platform, source }) {
     const digest = createHash('sha256').update(readFileSync(join(release, name))).digest('hex');
     if (manifest.artifact.sha256 !== digest || manifest.source.commit !== source || manifest.bundle.version !== version
       || manifest.bundle.distribution !== (windows ? 'direct-unsigned' : 'direct')) throw Error('Candidate manifest identity mismatch');
+    requireCudaManifest(manifest, platform);
   }
   if (!names.includes(windows ? 'latest.yml' : 'latest-linux.yml')) throw Error('Missing update feed');
   return names.sort();
@@ -44,5 +46,5 @@ const assets = names.sort().map(name => {
 writeFileSync('direct-candidate/candidate.json', JSON.stringify({ schemaVersion: 1, product: 'AIHear', version, platform,
   source: process.env.SOURCE_REF, workflow: git('.', 'rev-parse', 'HEAD'), run: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT,
   distribution: process.platform === 'win32' ? 'direct-unsigned' : 'direct', assets,
-  acceptance: { installation: 'NOT_RUN', upgrade: 'NOT_RUN', realAudio: 'NOT_RUN' } }, null, 2) + '\n');
+  acceptance: { installation: 'NOT_RUN', upgrade: 'NOT_RUN', realAudio: 'NOT_RUN', cudaInference: 'NOT_RUN', cudaNoDeviceFallback: 'NOT_RUN' } }, null, 2) + '\n');
 }

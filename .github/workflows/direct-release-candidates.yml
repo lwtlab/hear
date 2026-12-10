@@ -23,9 +23,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.target == 'windows' && '[{"id":"win32-x64","os":"windows-2025"}]' || inputs.target == 'linux' && '[{"id":"linux-x64","os":"ubuntu-24.04"}]' || '[{"id":"linux-x64","os":"ubuntu-24.04"},{"id":"win32-x64","os":"windows-2025"}]') }}
+        include: ${{ fromJSON(inputs.target == 'windows' && '[{"id":"win32-x64","os":"windows-2022"}]' || inputs.target == 'linux' && '[{"id":"linux-x64","os":"ubuntu-24.04"}]' || '[{"id":"linux-x64","os":"ubuntu-24.04"},{"id":"win32-x64","os":"windows-2022"}]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 150
+    timeout-minutes: 240
     defaults:
       run:
         shell: bash
@@ -46,6 +46,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24.22.0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: Validate immutable source and encrypted diagnostics
         run: |
           node --input-type=module <<'JS'
@@ -86,6 +89,12 @@ jobs:
       - name: Preserve AppImage sandboxing with the pinned delivery patch
         if: runner.os == 'Linux'
         run: node ci/private-step.mjs appimage-toolchain app/apps/desktop node "$GITHUB_WORKSPACE/ci/prepare-appimage-builder.mjs"
+      - name: Prepare supported MSVC host compiler for CUDA 12
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./ci/prepare-cuda-msvc.ps1
+      - name: Install hash-pinned portable CUDA compiler and redistribution inputs
+        run: node ci/private-step.mjs cuda-toolkit core python scripts/setup-cuda-toolkit.py --destination "$RUNNER_TEMP/hear-cuda-toolkit" --cache "$RUNNER_TEMP/hear-cuda-downloads"
       - name: Prepare app-local Microsoft runtime dependencies
         if: runner.os == 'Windows'
         shell: pwsh
@@ -98,7 +107,7 @@ jobs:
       - run: node ci/private-step.mjs asr-build app/apps/desktop bash scripts/build-myserver.sh
       - name: Build locked Qwen runtime
         run: |
-          node ci/private-step.mjs qwen-build core node scripts/build-reader-llama.mjs --backend cpu
+          node ci/private-step.mjs qwen-build core node scripts/build-reader-llama.mjs --backend cuda
       - uses: msys2/setup-msys2@v2
         if: runner.os == 'Windows'
         with:
