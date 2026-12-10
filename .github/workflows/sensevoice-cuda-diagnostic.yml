@@ -1,0 +1,77 @@
+name: Hear SenseVoice CUDA numerical diagnostic
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: Full immutable source SHA; diagnostic binaries only
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      SOURCE_REF: ${{ inputs.source_ref }}
+      SOURCE_LAYOUT: monorepo
+      HEAR_APP_PATH: core/apps/hear
+      HEAR_CORE_DIR: ${{ github.workspace }}/core
+      HEAR_LOG_PUBLIC_KEY: ${{ secrets.HEAR_LOG_PUBLIC_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate immutable source and encrypted diagnostics
+        run: |
+          node --input-type=module <<'JS'
+          import { appendFileSync } from 'node:fs';
+          import { encryptLog } from './ci/log-crypto.mjs';
+          if (!/^[a-f0-9]{40}$/.test(process.env.SOURCE_REF)) throw Error('Full source SHA required');
+          encryptLog(Buffer.from('preflight'), process.env.HEAR_LOG_PUBLIC_KEY);
+          appendFileSync(process.env.GITHUB_ENV, `APP_REF=${process.env.SOURCE_REF}\nCORE_REF=${process.env.SOURCE_REF}\n`);
+          JS
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          repository: lwtlab/lwt-core
+          ref: ${{ inputs.source_ref }}
+          path: core
+          ssh-key: ${{ secrets.HEAR_CORE_SOURCE_SSH_KEY }}
+          persist-credentials: false
+          submodules: false
+      - run: node ci/assert-sources.mjs
+      - name: Initialize only the pinned Whisper and SenseVoice sources
+        run: node ci/private-step.mjs sources core git submodule update --init --recursive -- apps/hear/apps/desktop/vendor/whisper.cpp
+      - name: Prepare supported MSVC host compiler
+        shell: pwsh
+        run: ./ci/prepare-cuda-msvc.ps1
+      - name: Install pinned portable CUDA compiler
+        run: node ci/private-step.mjs cuda-toolkit core python scripts/setup-cuda-toolkit.py --destination "$RUNNER_TEMP/hear-cuda-toolkit" --cache "$RUNNER_TEMP/hear-cuda-downloads"
+      - name: Build baseline and FP32 diagnostic engines
+        run: node ci/private-step.mjs sv-diagnostic core python "$GITHUB_WORKSPACE/ci/sensevoice-cuda-diagnostic.py"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hear-sv-cuda-diagnostic-${{ github.run_id }}
+          path: sv-diagnostic/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Encrypt diagnostics
+        if: always()
+        run: node ci/seal-log.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hear-sv-cuda-diagnostic-encrypted-${{ github.run_id }}
+          path: diagnostics/*.enc.json
+          retention-days: 7
+          if-no-files-found: ignore
