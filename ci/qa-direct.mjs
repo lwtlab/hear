@@ -2,6 +2,7 @@ import {createRequire} from 'node:module';
 import {stopOwnedChild} from './qa-process.mjs';
 import {nativeExport} from './qa-native-export.mjs';
 import {ownedPulse} from './qa-pulse-monitor.mjs';
+import {cancelAndRestartRetry} from './qa-model-cancel.mjs';
 import {spawn,execFileSync} from 'node:child_process';
 import {mkdirSync,openSync,closeSync,existsSync,readFileSync,writeFileSync,readdirSync,statSync,copyFileSync,rmSync} from 'node:fs';
 import {resolve,join,basename} from 'node:path';
@@ -64,6 +65,7 @@ try{
  function files(dir){return readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(join(dir,e.name)):e.isFile()?[join(dir,e.name)]:[]);}
  const modelFile=files(join(profile,'models/.versions/tiny')).find(p=>basename(p)===SINGLE_FILE_MODELS.tiny.repoFile);assert(modelFile);let bytes=readFileSync(modelFile);assert.equal(bytes.length,SINGLE_FILE_MODELS.tiny.sizeBytes);assert.equal(createHash('sha256').update(bytes).digest('hex'),SINGLE_FILE_MODELS.tiny.sha256);bytes[100]^=1;writeFileSync(modelFile,bytes);
  await start();await until(async()=>{const m=await tiny();return !m?.verifying&&m&&!m.downloaded;});await download();assert.equal(createHash('sha256').update(readFileSync(modelFile)).digest('hex'),SINGLE_FILE_MODELS.tiny.sha256);const selftest=await page.evaluate(()=>window.hearApi.runModelSelfTest('tiny','en'));assert(selftest.ok);assert.match(selftest.text,/thousands of miles/i);report.acceptance.modelRepair='PASS-owned-tiny-corruption-redownload-selftest';report.modelSha256=SINGLE_FILE_MODELS.tiny.sha256;await stop();
+ await start();report.modelCancel=await cancelAndRestartRetry({getPage:()=>page,profile,stop,start});report.acceptance.modelCancel='PASS-production-cancel-and-retry-after-restart';await stop();
  const legacy=join(profile,'models',SINGLE_FILE_MODELS.tiny.repoFile);
  copyFileSync(modelFile,legacy);rmSync(join(profile,'models/.versions/tiny'),{recursive:true});
  rmSync(join(profile,'models.json.v2.json'),{force:true});
