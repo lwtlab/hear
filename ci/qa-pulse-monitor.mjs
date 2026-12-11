@@ -1,5 +1,5 @@
 import {spawn,execFileSync} from 'node:child_process';
-import {readFileSync,existsSync,openSync,closeSync} from 'node:fs';
+import {readFileSync,existsSync,openSync,closeSync,readdirSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -20,8 +20,17 @@ export async function ownedPulse(out){
   const sources=JSON.parse(pactl(['--format=json','list','sources']));const monitor=sources.find(s=>s.name===sink+'.monitor');assert.equal(monitor?.properties?.['device.class'],'monitor');
   await page.evaluate(()=>{window.__pulseQa=[];window.__pulseQaDispose=window.hearApi.onEvent(e=>{if(['status','segment','error'].includes(e.t))window.__pulseQa.push(e);});});
   await page.evaluate(outputId=>window.hearApi.send({t:'start',config:{engine:'whisper',targetLang:'zh',audio:{mic:{enabled:false,gain:0},system:{enabled:true,gain:1,source:{kind:'output',outputId}}}}}),sink);
-  keepPlaying=true;const play=()=>{if(!keepPlaying)return;player=spawn('/usr/bin/paplay',['--device='+sink,sample],{env,stdio:'ignore'});player.once('exit',()=>{if(keepPlaying)play();});};play();
-  await until(()=>page.evaluate(()=>window.__pulseQa.some(e=>e.t==='segment'&&e.isFinal&&/thousands of miles/i.test(e.text))),120000);
+  const playerExits=[];
+  keepPlaying=true;const play=()=>{if(!keepPlaying)return;player=spawn('/usr/bin/paplay',['--device='+sink,sample],{env,stdio:'ignore'});player.once('exit',(code,signal)=>{playerExits.push({code,signal});if(keepPlaying)setTimeout(play,1000);});};play();
+  try{await until(()=>page.evaluate(()=>window.__pulseQa.some(e=>e.t==='segment'&&e.isFinal&&/thousands of miles/i.test(e.text))),120000);}catch(error){
+   const diagnostic={events:await page.evaluate(()=>window.__pulseQa),models:await page.evaluate(()=>window.hearApi.listModels()),playerExits,sources:JSON.parse(pactl(['--format=json','list','sources'])),sourceOutputs:JSON.parse(pactl(['--format=json','list','source-outputs']))};
+   writeFileSync(join(out,'owned-monitor-failure.json'),JSON.stringify(diagnostic,null,2)+'\n');
+   await page.screenshot({path:join(out,'owned-monitor-failure.png')});
+   // Profile belongs entirely to this approved public sample. Retain its targeted
+   // capture/engine logs only in the existing encrypted CI diagnostic envelope.
+   for(const name of readdirSync(join(profile,'logs'))){if(!name.endsWith('.log'))continue;console.error('[QA-owned-audio-log]',name);console.error(readFileSync(join(profile,'logs',name),'utf8').slice(-20000));}
+   throw error;
+  }
   const live=await page.evaluate(()=>window.__pulseQa);await page.screenshot({path:join(out,'owned-monitor-live.png')});
   keepPlaying=false;await stopOwnedChild(player);player=null;
   await page.evaluate(()=>window.hearApi.send({t:'stop'}));
