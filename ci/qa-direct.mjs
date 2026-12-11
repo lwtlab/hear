@@ -1,6 +1,7 @@
 import {createRequire} from 'node:module';
 import {stopOwnedChild} from './qa-process.mjs';
 import {nativeExport} from './qa-native-export.mjs';
+import {ownedPulse} from './qa-pulse-monitor.mjs';
 import {spawn,execFileSync} from 'node:child_process';
 import {mkdirSync,openSync,closeSync,existsSync,readFileSync,writeFileSync,readdirSync,statSync,copyFileSync,rmSync} from 'node:fs';
 import {resolve,join,basename} from 'node:path';
@@ -19,7 +20,7 @@ assert(existsSync(executable));
 mkdirSync(out,{recursive:true,mode:0o700});
 const profile=join(out,'profile'); assert(!existsSync(profile),'Use a fresh QA directory');
 const report={candidate:{source:candidate.source,workflow:candidate.workflow,run:candidate.run,attempt:candidate.attempt,platform:candidate.platform,assets:candidate.assets},qa:{workflow:process.env.GITHUB_SHA,run:process.env.GITHUB_RUN_ID,attempt:process.env.GITHUB_RUN_ATTEMPT},kind:'installed-original-production-app',profile,acceptance:{},boundary:'Production fuses and original app; isolated profile; renderer CDP/public IPC; approved bundled audio only; no physical capture or IAP claims.'};
-let child,browser,page;
+let child,browser,page,pulse;
 async function until(fn,ms=120000){const end=Date.now()+ms;let last;while(Date.now()<end){try{last=await fn();if(last)return last;}catch(e){last=e;}await delay(250);}throw Error('Timed out: '+String(last));}
 async function start(){const server=createServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));const port=server.address().port;await new Promise(r=>server.close(r));const fd=openSync(join(out,'launch.log'),'a',0o600);const env={...process.env};for(const k of Object.keys(env))if(k.startsWith('HEAR_')||['NODE_OPTIONS','ELECTRON_RUN_AS_NODE','ELECTRON_DISABLE_SANDBOX','ELECTRON_RENDERER_URL'].includes(k))delete env[k];child=spawn(executable,['--user-data-dir='+profile,'--remote-debugging-address=127.0.0.1','--remote-debugging-port='+port,'--lang=en-US'],{env,stdio:['ignore',fd,fd]});closeSync(fd);await until(async()=>{try{browser=await chromium.connectOverCDP('http://127.0.0.1:'+port,{timeout:1000});return true;}catch{return false;}},40000);page=await until(()=>browser.contexts().flatMap(c=>c.pages()).find(p=>p.url().includes('window=manage')),30000);await page.waitForFunction(()=>!!window.hearApi);assert(existsSync(join(profile,'logs')),'Profile isolation failed');}
 async function stop(){let error;try{if(browser)await browser.close();}catch(e){error=e;}finally{browser=null;}try{await stopOwnedChild(child);}finally{child=null;}if(error)throw error;}
@@ -46,6 +47,7 @@ async function ordinary(){
  await stop();
 }
 try{
+ if(process.platform==='linux'){pulse=await ownedPulse(out);process.env.PULSE_SERVER=pulse.server;}
  await ordinary();
  await start();await page.screenshot({path:join(out,'first-onboarding.png')});report.acceptance.launch='PASS-instrumented-onboarding';
  await page.evaluate(async()=>{await window.hearApi.setOnboarding({onboardedVersion:1});window.hearApi.setUiLang('en-US');});await page.reload();await page.waitForFunction(()=>!!window.hearApi);
@@ -91,5 +93,7 @@ try{
  report.acceptance.upgrade='PASS-2.0-flat-model-settings-and-original-recording-data-on-current-platform';
  report.upgradeBoundary='Original 2.0 producer is macOS; no Windows/Linux 2.0 installer was published. This validates its unchanged data with the actual new platform app, not a nonexistent platform installer upgrade.';
  report.upgradeFixture=provenance;
- report.acceptance.physicalAudio='NOT_RUN';if(process.platform==='linux')report.acceptance.appImage='NOT_RUN-this-check-installs-deb-only';report.status='PASS-bounded-checks';
-}catch(e){report.status='FAIL';report.errorName=e.name;throw e;}finally{try{await stop();report.cleanup=true;}catch(e){report.cleanup=false;report.cleanupError=e.name;}writeFileSync(join(out,'report.json'),JSON.stringify(report,null,2)+'\n',{mode:0o600});}
+ report.acceptance.physicalAudio='NOT_RUN-hardware';
+ if(pulse){report.pulseMonitor=await pulse.verify({page,sample,profile,ffmpeg:join(executable,'../resources/resources/bin/linux-x64/ffmpeg/ffmpeg')});report.acceptance.systemAudio='PASS-owned-virtual-output-production-monitor-path';}
+ if(process.platform==='linux')report.acceptance.appImage='NOT_RUN-this-check-installs-deb-only';report.status='PASS-bounded-checks';
+}catch(e){report.status='FAIL';report.errorName=e.name;throw e;}finally{try{await stop();report.cleanup=true;}catch(e){report.cleanup=false;report.cleanupError=e.name;}try{if(pulse)await pulse.stop();}catch(e){report.cleanup=false;report.audioCleanupError=e.name;}writeFileSync(join(out,'report.json'),JSON.stringify(report,null,2)+'\n',{mode:0o600});}
