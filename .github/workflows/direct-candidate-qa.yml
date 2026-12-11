@@ -68,7 +68,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get -o Acquire::Retries=2 update -qq
-          sudo apt-get install -y --no-install-recommends xvfb x11-utils xdotool dbus-x11 fonts-noto-cjk pulseaudio pulseaudio-utils libpulse0
+          sudo apt-get install -y --no-install-recommends xvfb x11-utils xdotool openbox dbus-x11 fonts-noto-cjk pulseaudio pulseaudio-utils libpulse0
           sudo apt-get install -y --no-install-recommends ./candidate/AIHear-2.1.0-linux-x64.deb
           echo 'QA_EXECUTABLE=/opt/AIHear/aihear' >> "$GITHUB_ENV"
       - name: Install Windows production NSIS
@@ -82,7 +82,7 @@ jobs:
       - name: Ordinary launch and installed file/model checks
         run: |
           if [[ "$RUNNER_OS" == Linux ]]; then
-            dbus-run-session -- xvfb-run -a node ci/qa-direct.mjs > "$RUNNER_TEMP/hear-private.log" 2>&1
+            dbus-run-session -- xvfb-run -a bash ci/qa-with-window-manager.sh > "$RUNNER_TEMP/hear-private.log" 2>&1
           else
             node ci/qa-direct.mjs > "$RUNNER_TEMP/hear-private.log" 2>&1
           fi
