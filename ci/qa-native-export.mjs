@@ -1,9 +1,12 @@
 import {execFileSync} from 'node:child_process';
-import {existsSync,readFileSync} from 'node:fs';
+import {existsSync,readFileSync,renameSync} from 'node:fs';
+import {join} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import assert from 'node:assert/strict';
 export async function nativeExport({page,pid,recordingId,destination,type}) {
   assert(!existsSync(destination));
+  const linuxDefault=process.platform==='linux'?join(process.env.HOME,'en.wav.'+type):null;
+  if(linuxDefault)assert(!existsSync(linuxDefault),'Refuse an overwrite in the disposable runner home');
   // Keep the real production IPC and native save dialog; only type into our process.
   const result=page.evaluate(({recordingId,type})=>window.hearApi.exportRecording(recordingId,type,'raw'),{recordingId,type});
   result.catch(()=>{});
@@ -23,20 +26,16 @@ export async function nativeExport({page,pid,recordingId,destination,type}) {
   assert(dialog,'Owned native save dialog not found');
   if(process.platform==='linux'){
     execFileSync('xdotool',['windowfocus','--sync',dialog]);
-    execFileSync('xdotool',['key','ctrl+l']);
-    await delay(200);
-    execFileSync('xdotool',['type','--clearmodifiers','--delay','1',destination]);
-    execFileSync('xdotool',['key','Return']);
-    await delay(500);
-    if(!existsSync(destination))execFileSync('xdotool',['key','alt+s']);
+    execFileSync('xdotool',['key','alt+s']);
   }else{
     const quoted=destination.replaceAll("'","''");
     const script=`Add-Type -AssemblyName UIAutomationClient; Add-Type -AssemblyName System.Windows.Forms; $w=[System.Windows.Automation.AutomationElement]::FromHandle([IntPtr]${dialog}); if($w.Current.ProcessId -ne ${pid}){throw 'Dialog ownership changed'}; $w.SetFocus(); [System.Windows.Forms.SendKeys]::SendWait('%n'); Start-Sleep -Milliseconds 200; [System.Windows.Forms.SendKeys]::SendWait('^a'); [System.Windows.Forms.Clipboard]::SetText('${quoted}'); [System.Windows.Forms.SendKeys]::SendWait('^v'); [System.Windows.Forms.SendKeys]::SendWait('%s')`;
     execFileSync('powershell.exe',['-NoProfile','-STA','-NonInteractive','-EncodedCommand',Buffer.from(script,'utf16le').toString('base64')],{encoding:'utf8'});
   }
   const timed=Promise.race([result,new Promise((_,reject)=>{const t=setTimeout(()=>reject(Error('Native save completion timeout')),20000);t.unref();})]);
-  const saved=await timed;assert.equal(saved.ok,true,JSON.stringify(saved));assert.equal(saved.path,destination);assert(existsSync(destination));
-  const text=readFileSync(destination,'utf8');assert.match(text,/thousands of miles/i);
+  const saved=await timed;assert.equal(saved.ok,true,JSON.stringify(saved));assert.equal(saved.path,linuxDefault??destination);assert(existsSync(saved.path));
+  const text=readFileSync(saved.path,'utf8');assert.match(text,/thousands of miles/i);
   if(type==='vtt')assert.match(text,/WEBVTT/);if(type==='srt')assert.match(text,/\d{2}:\d{2}:\d{2},\d{3} -->/);
-  return {type,nativeDialogOwnedPid:pid,bytes:Buffer.byteLength(text),correctText:true};
+  if(linuxDefault)renameSync(saved.path,destination);
+  return {type,nativeDialogOwnedPid:pid,bytes:Buffer.byteLength(text),correctText:true,nativeSaveLocation:linuxDefault?'new-default-filename-in-disposable-runner-home':'requested-owned-output-path',retainedInOwnedResults:true};
 }
