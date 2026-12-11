@@ -23,11 +23,12 @@ export async function nativeExport({page,pid,recordingId,destination,type}) {
   assert(dialog,'Owned native save dialog not found');
   if(process.platform==='linux'){
     execFileSync('xdotool',['windowfocus','--sync',dialog]);
-    execFileSync('xdotool',['key','--window',dialog,'ctrl+l']);
+    execFileSync('xdotool',['key','ctrl+l']);
+    await delay(200);
     execFileSync('xdotool',['type','--clearmodifiers','--delay','1',destination]);
-    execFileSync('xdotool',['key','--window',dialog,'Return']);
+    execFileSync('xdotool',['key','Return']);
     await delay(500);
-    if(!existsSync(destination))execFileSync('xdotool',['key','--window',dialog,'Return']);
+    if(!existsSync(destination))execFileSync('xdotool',['key','alt+s']);
   }else{
     const quoted=destination.replaceAll("'","''");
     const script=`Add-Type -AssemblyName UIAutomationClient; Add-Type -AssemblyName System.Windows.Forms; $w=[System.Windows.Automation.AutomationElement]::FromHandle([IntPtr]${dialog}); if($w.Current.ProcessId -ne ${pid}){throw 'Dialog ownership changed'}; $w.SetFocus(); [System.Windows.Forms.SendKeys]::SendWait('%n'); Start-Sleep -Milliseconds 200; [System.Windows.Forms.SendKeys]::SendWait('^a'); [System.Windows.Forms.Clipboard]::SetText('${quoted}'); [System.Windows.Forms.SendKeys]::SendWait('^v'); [System.Windows.Forms.SendKeys]::SendWait('%s')`;
