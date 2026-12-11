@@ -1,7 +1,7 @@
 import {createRequire} from 'node:module';
 import {stopOwnedChild} from './qa-process.mjs';
 import {spawn,execFileSync} from 'node:child_process';
-import {mkdirSync,openSync,closeSync,existsSync,readFileSync,writeFileSync,readdirSync,statSync} from 'node:fs';
+import {mkdirSync,openSync,closeSync,existsSync,readFileSync,writeFileSync,readdirSync,statSync,copyFileSync,rmSync} from 'node:fs';
 import {resolve,join,basename} from 'node:path';
 import {createHash} from 'node:crypto';
 import {createServer} from 'node:net';
@@ -58,5 +58,35 @@ try{
  await stop();await start();const reopened=await page.evaluate(id=>window.hearApi.getRecording(id),detail.id);assert(reopened?.segments.length);report.acceptance.restartReopen='PASS';await stop();
  function files(dir){return readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(join(dir,e.name)):e.isFile()?[join(dir,e.name)]:[]);}
  const modelFile=files(join(profile,'models/.versions/tiny')).find(p=>basename(p)===SINGLE_FILE_MODELS.tiny.repoFile);assert(modelFile);let bytes=readFileSync(modelFile);assert.equal(bytes.length,SINGLE_FILE_MODELS.tiny.sizeBytes);assert.equal(createHash('sha256').update(bytes).digest('hex'),SINGLE_FILE_MODELS.tiny.sha256);bytes[100]^=1;writeFileSync(modelFile,bytes);
- await start();await until(async()=>{const m=await tiny();return !m?.verifying&&m&&!m.downloaded;});await download();assert.equal(createHash('sha256').update(readFileSync(modelFile)).digest('hex'),SINGLE_FILE_MODELS.tiny.sha256);const selftest=await page.evaluate(()=>window.hearApi.runModelSelfTest('tiny','en'));assert(selftest.ok);assert.match(selftest.text,/thousands of miles/i);report.acceptance.modelRepair='PASS-owned-tiny-corruption-redownload-selftest';report.modelSha256=SINGLE_FILE_MODELS.tiny.sha256;report.acceptance.exports='NOT_RUN-native-dialog';report.acceptance.upgrade='NOT_RUN';report.acceptance.physicalAudio='NOT_RUN';if(process.platform==='linux')report.acceptance.appImage='NOT_RUN-this-check-installs-deb-only';report.status='PASS-bounded-checks';
+ await start();await until(async()=>{const m=await tiny();return !m?.verifying&&m&&!m.downloaded;});await download();assert.equal(createHash('sha256').update(readFileSync(modelFile)).digest('hex'),SINGLE_FILE_MODELS.tiny.sha256);const selftest=await page.evaluate(()=>window.hearApi.runModelSelfTest('tiny','en'));assert(selftest.ok);assert.match(selftest.text,/thousands of miles/i);report.acceptance.modelRepair='PASS-owned-tiny-corruption-redownload-selftest';report.modelSha256=SINGLE_FILE_MODELS.tiny.sha256;report.acceptance.exports='NOT_RUN-native-dialog';await stop();
+ const legacy=join(profile,'models',SINGLE_FILE_MODELS.tiny.repoFile);
+ copyFileSync(modelFile,legacy);rmSync(join(profile,'models/.versions/tiny'),{recursive:true});
+ rmSync(join(profile,'models.json.v2.json'),{force:true});
+ writeFileSync(join(profile,'models.json'),JSON.stringify({activeModelId:'tiny',activeFileModelId:'tiny',compatibilitySentinel:'retained-unknown-2.0-field'}));
+ const fixture=join(root,'ci/fixtures/published-2.0-recording');
+ const provenance=JSON.parse(readFileSync(join(fixture,'provenance.json')));
+ assert.equal(provenance.notUserSubmittedEvidence,true);
+ const previousId='1796878002077-88c8c00e',previousDirectory=join(profile,'recordings',previousId);
+ mkdirSync(previousDirectory,{recursive:true});
+ for(const [name,digest]of Object.entries(provenance.files)){
+  assert.equal(createHash('sha256').update(readFileSync(join(fixture,name))).digest('hex'),digest);
+  copyFileSync(join(fixture,name),join(previousDirectory,name));
+ }
+ assert.equal(JSON.parse(readFileSync(join(previousDirectory,'metadata.json'))).diag.appVersion,'2.0.0');
+ await start();
+ await until(async()=>{const m=await tiny();return m?.downloaded&&!m.verifying&&m.activeFile;});
+ const previous=await page.evaluate(id=>window.hearApi.getRecording(id),previousId);
+ assert(previous?.hasAudio);assert.match(previous.segments.map(s=>s.text).join(' '),/thousands of miles/i);
+ assert.equal(createHash('sha256').update(readFileSync(legacy)).digest('hex'),SINGLE_FILE_MODELS.tiny.sha256);
+ const afterUpgrade=await page.evaluate(()=>window.hearApi.runModelSelfTest('tiny','en'));
+ assert(afterUpgrade.ok);assert.match(afterUpgrade.text,/thousands of miles/i);
+ const settings=JSON.parse(readFileSync(join(profile,'models.json')));
+ assert.equal(settings.activeFileModelId,'tiny');assert.equal(settings.compatibilitySentinel,'retained-unknown-2.0-field');
+ await stop();await start();
+ const reopenedOld=await page.evaluate(id=>window.hearApi.getRecording(id),previousId);assert(reopenedOld?.hasAudio);
+ for(const [name,digest]of Object.entries(provenance.files))assert.equal(createHash('sha256').update(readFileSync(join(previousDirectory,name))).digest('hex'),digest);
+ report.acceptance.upgrade='PASS-2.0-flat-model-settings-and-original-recording-data-on-current-platform';
+ report.upgradeBoundary='Original 2.0 producer is macOS; no Windows/Linux 2.0 installer was published. This validates its unchanged data with the actual new platform app, not a nonexistent platform installer upgrade.';
+ report.upgradeFixture=provenance;
+ report.acceptance.physicalAudio='NOT_RUN';if(process.platform==='linux')report.acceptance.appImage='NOT_RUN-this-check-installs-deb-only';report.status='PASS-bounded-checks';
 }catch(e){report.status='FAIL';report.errorName=e.name;throw e;}finally{try{await stop();report.cleanup=true;}catch(e){report.cleanup=false;report.cleanupError=e.name;}writeFileSync(join(out,'report.json'),JSON.stringify(report,null,2)+'\n',{mode:0o600});}

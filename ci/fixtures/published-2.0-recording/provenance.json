@@ -1,0 +1,12 @@
+{
+  "kind": "engineering-generated-public-audio-compatibility-fixture",
+  "producer": "Original signed published macOS Direct AIHear 2.0.0, production file-transcription IPC, isolated QA profile",
+  "contentSource": "Bundled google/fleurs en_us id1548, CC-BY-4.0",
+  "contentUrl": "https://huggingface.co/datasets/google/fleurs",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "notUserSubmittedEvidence": true,
+  "files": {
+    "metadata.json": "ebddc20356603f4fba719710d9a0fe30889b4f76f19cfec3b73e14586b9345f2",
+    "audio.opus": "d70f383559f8858b9b25f325af2a35c1dfc4e1cb6858ef59caa4f0a647a14530"
+  }
+}

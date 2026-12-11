@@ -1,0 +1,26 @@
+{
+  "origin": "file",
+  "createdAt": 1796878002078,
+  "durationMs": 5440,
+  "fluentSegments": [
+    {
+      "start": 0,
+      "end": 4.3100000000000005,
+      "text": " When you call someone who is thousands of miles away, you"
+    },
+    {
+      "start": 4.3100000000000005,
+      "end": 5.44,
+      "text": "'re using a satellite."
+    }
+  ],
+  "title": "en.wav",
+  "diag": {
+    "appVersion": "2.0.0",
+    "engine": {
+      "modelId": "tiny",
+      "kind": "stdio",
+      "vad": false
+    }
+  }
+}
