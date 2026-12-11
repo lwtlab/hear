@@ -15,6 +15,8 @@ export async function ownedPulse(out){
  let player,keepPlaying=false;
  try{await until(()=>{assert.equal(daemon.exitCode,null);return pactl(['--format=json','list','sinks']).includes(sink);});}catch(e){await stopOwnedChild(daemon);throw e;}
  return {server:env.PULSE_SERVER,async verify({page,sample,profile,ffmpeg}){
+  await page.evaluate(()=>window.hearApi.send({t:'setActiveModel',id:'tiny',scope:'realtime'}));
+  await until(()=>page.evaluate(async()=>{const m=(await window.hearApi.listModels()).find(m=>m.id==='tiny');return m?.active&&m.downloaded&&!m.verifying;}));
   const digest=createHash('sha256').update(readFileSync(sample)).digest('hex');assert.equal(digest,'1577c1b3a7b62d24513c94bacca2e431555b5a1e0f4d43af235bf3296db87c67');
   const source=(await page.evaluate(()=>window.hearApi.listAudioSources())).find(s=>s.kind==='output'&&s.outputId===sink);assert(source,'Owned monitor not enumerated');
   const sources=JSON.parse(pactl(['--format=json','list','sources']));const monitor=sources.find(s=>s.name===sink+'.monitor');assert.equal(monitor?.properties?.['device.class'],'monitor');
@@ -24,7 +26,7 @@ export async function ownedPulse(out){
   keepPlaying=true;const play=()=>{if(!keepPlaying)return;player=spawn('/usr/bin/paplay',['--device='+sink,sample],{env,stdio:'ignore'});player.once('exit',(code,signal)=>{playerExits.push({code,signal});if(keepPlaying)setTimeout(play,1000);});};play();
   try{await until(()=>page.evaluate(()=>window.__pulseQa.some(e=>e.t==='segment'&&e.isFinal&&/thousands of miles/i.test(e.text))),120000);}catch(error){
    const diagnostic={events:await page.evaluate(()=>window.__pulseQa),models:await page.evaluate(()=>window.hearApi.listModels()),playerExits,sources:JSON.parse(pactl(['--format=json','list','sources'])),sourceOutputs:JSON.parse(pactl(['--format=json','list','source-outputs']))};
-   writeFileSync(join(out,'owned-monitor-failure.json'),JSON.stringify(diagnostic,null,2)+'\n');
+   writeFileSync(join(out,'owned-monitor-failure.json'),JSON.stringify(diagnostic,null,2)+'\n');console.error('[QA-owned-monitor-failure]',JSON.stringify(diagnostic));
    await page.screenshot({path:join(out,'owned-monitor-failure.png')});
    // Profile belongs entirely to this approved public sample. Retain its targeted
    // capture/engine logs only in the existing encrypted CI diagnostic envelope.
