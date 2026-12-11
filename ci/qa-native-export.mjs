@@ -1,0 +1,41 @@
+import {execFileSync} from 'node:child_process';
+import {existsSync,readFileSync} from 'node:fs';
+import {setTimeout as delay} from 'node:timers/promises';
+import assert from 'node:assert/strict';
+export async function nativeExport({page,pid,recordingId,destination,type}) {
+  assert(!existsSync(destination));
+  // Keep the real production IPC and native save dialog; only type into our process.
+  const result=page.evaluate(({recordingId,type})=>window.hearApi.exportRecording(recordingId,type,'raw'),{recordingId,type});
+  result.catch(()=>{});
+  const end=Date.now()+25000; let dialog;
+  while(Date.now()<end&&!dialog){
+    if(process.platform==='linux'){
+      let found='';try{found=execFileSync('xdotool',['search','--onlyvisible','--pid',String(pid),'--name','Save'],{encoding:'utf8',stdio:['ignore','pipe','ignore']});}catch(e){if(e.status!==1)throw e;}
+      const ids=found.trim().split(/\s+/).filter(Boolean);
+      if(ids.length===1) dialog=ids[0];
+    } else {
+      const script=`Add-Type -AssemblyName UIAutomationClient; $c=New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty,${pid}); $all=[System.Windows.Automation.AutomationElement]::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children,$c); foreach($w in $all){if($w.Current.Name -match '^Save'){Write-Output $w.Current.NativeWindowHandle}}`;
+      const handles=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(script,'utf16le').toString('base64')],{encoding:'utf8'}).trim().split(/\s+/).filter(Boolean);
+      if(handles.length===1)dialog=handles[0];
+    }
+    if(!dialog) await delay(250);
+  }
+  assert(dialog,'Owned native save dialog not found');
+  if(process.platform==='linux'){
+    execFileSync('xdotool',['windowfocus','--sync',dialog]);
+    execFileSync('xdotool',['key','--window',dialog,'ctrl+l']);
+    execFileSync('xdotool',['type','--clearmodifiers','--delay','1',destination]);
+    execFileSync('xdotool',['key','--window',dialog,'Return']);
+    await delay(500);
+    if(!existsSync(destination))execFileSync('xdotool',['key','--window',dialog,'Return']);
+  }else{
+    const quoted=destination.replaceAll("'","''");
+    const script=`Add-Type -AssemblyName UIAutomationClient; Add-Type -AssemblyName System.Windows.Forms; $w=[System.Windows.Automation.AutomationElement]::FromHandle([IntPtr]${dialog}); if($w.Current.ProcessId -ne ${pid}){throw 'Dialog ownership changed'}; $w.SetFocus(); [System.Windows.Forms.SendKeys]::SendWait('%n'); Start-Sleep -Milliseconds 200; [System.Windows.Forms.SendKeys]::SendWait('^a'); [System.Windows.Forms.Clipboard]::SetText('${quoted}'); [System.Windows.Forms.SendKeys]::SendWait('^v'); [System.Windows.Forms.SendKeys]::SendWait('%s')`;
+    execFileSync('powershell.exe',['-NoProfile','-STA','-NonInteractive','-EncodedCommand',Buffer.from(script,'utf16le').toString('base64')],{encoding:'utf8'});
+  }
+  const timed=Promise.race([result,new Promise((_,reject)=>{const t=setTimeout(()=>reject(Error('Native save completion timeout')),20000);t.unref();})]);
+  const saved=await timed;assert.equal(saved.ok,true,JSON.stringify(saved));assert.equal(saved.path,destination);assert(existsSync(destination));
+  const text=readFileSync(destination,'utf8');assert.match(text,/thousands of miles/i);
+  if(type==='vtt')assert.match(text,/WEBVTT/);if(type==='srt')assert.match(text,/\d{2}:\d{2}:\d{2},\d{3} -->/);
+  return {type,nativeDialogOwnedPid:pid,bytes:Buffer.byteLength(text),correctText:true};
+}

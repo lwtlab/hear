@@ -1,5 +1,6 @@
 import {createRequire} from 'node:module';
 import {stopOwnedChild} from './qa-process.mjs';
+import {nativeExport} from './qa-native-export.mjs';
 import {spawn,execFileSync} from 'node:child_process';
 import {mkdirSync,openSync,closeSync,existsSync,readFileSync,writeFileSync,readdirSync,statSync,copyFileSync,rmSync} from 'node:fs';
 import {resolve,join,basename} from 'node:path';
@@ -55,10 +56,12 @@ try{
  report.sampleSha256=createHash('sha256').update(readFileSync(sample)).digest('hex');
  const phases=await page.evaluate(async sample=>{const seen=[];await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Inference timeout')),120000);const dispose=window.hearApi.onEvent(e=>{if(e.t!=='fileTranscribe')return;seen.push(e.job.phase);if(['done','error'].includes(e.job.phase)){clearTimeout(timer);dispose();e.job.phase==='done'?resolve():reject(Error(e.job.message));}});window.hearApi.send({t:'transcribeFile',path:sample});});return seen;},sample);
  const detail=await page.evaluate(async()=>{const all=await window.hearApi.listRecordings();return all.length?window.hearApi.getRecording(all[0].id):null;});assert(detail);assert.match(detail.segments.map(s=>s.text).join(' '),/thousands of miles/i);report.recordingId=detail.id;report.phases=phases;report.acceptance.fileInferenceSave='PASS';await page.screenshot({path:join(out,'saved-recording.png')});
- await stop();await start();const reopened=await page.evaluate(id=>window.hearApi.getRecording(id),detail.id);assert(reopened?.segments.length);report.acceptance.restartReopen='PASS';await stop();
+ await stop();await start();const reopened=await page.evaluate(id=>window.hearApi.getRecording(id),detail.id);assert(reopened?.segments.length);report.acceptance.restartReopen='PASS';
+ report.exports=[];for(const type of ['txt','vtt','srt'])report.exports.push(await nativeExport({page,pid:child.pid,recordingId:detail.id,destination:join(out,'native-export.'+type),type}));
+ report.acceptance.exports='PASS-real-native-save-dialog-txt-vtt-srt';await stop();
  function files(dir){return readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(join(dir,e.name)):e.isFile()?[join(dir,e.name)]:[]);}
  const modelFile=files(join(profile,'models/.versions/tiny')).find(p=>basename(p)===SINGLE_FILE_MODELS.tiny.repoFile);assert(modelFile);let bytes=readFileSync(modelFile);assert.equal(bytes.length,SINGLE_FILE_MODELS.tiny.sizeBytes);assert.equal(createHash('sha256').update(bytes).digest('hex'),SINGLE_FILE_MODELS.tiny.sha256);bytes[100]^=1;writeFileSync(modelFile,bytes);
- await start();await until(async()=>{const m=await tiny();return !m?.verifying&&m&&!m.downloaded;});await download();assert.equal(createHash('sha256').update(readFileSync(modelFile)).digest('hex'),SINGLE_FILE_MODELS.tiny.sha256);const selftest=await page.evaluate(()=>window.hearApi.runModelSelfTest('tiny','en'));assert(selftest.ok);assert.match(selftest.text,/thousands of miles/i);report.acceptance.modelRepair='PASS-owned-tiny-corruption-redownload-selftest';report.modelSha256=SINGLE_FILE_MODELS.tiny.sha256;report.acceptance.exports='NOT_RUN-native-dialog';await stop();
+ await start();await until(async()=>{const m=await tiny();return !m?.verifying&&m&&!m.downloaded;});await download();assert.equal(createHash('sha256').update(readFileSync(modelFile)).digest('hex'),SINGLE_FILE_MODELS.tiny.sha256);const selftest=await page.evaluate(()=>window.hearApi.runModelSelfTest('tiny','en'));assert(selftest.ok);assert.match(selftest.text,/thousands of miles/i);report.acceptance.modelRepair='PASS-owned-tiny-corruption-redownload-selftest';report.modelSha256=SINGLE_FILE_MODELS.tiny.sha256;await stop();
  const legacy=join(profile,'models',SINGLE_FILE_MODELS.tiny.repoFile);
  copyFileSync(modelFile,legacy);rmSync(join(profile,'models/.versions/tiny'),{recursive:true});
  rmSync(join(profile,'models.json.v2.json'),{force:true});
