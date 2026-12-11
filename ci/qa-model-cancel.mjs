@@ -8,7 +8,7 @@ async function until(fn,ms=120000){const end=Date.now()+ms;let last;while(Date.n
 function files(dir){if(!existsSync(dir))return [];return readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(join(dir,e.name)):e.isFile()?[join(dir,e.name)]:[]);}
 const selections=models=>models.filter(m=>m.active||m.activeFile).map(m=>({id:m.id,realtime:m.active,file:m.activeFile}));
 export async function cancelAndRestartRetry({getPage,profile,stop,start}){
- const list=()=>getPage().evaluate(()=>window.hearApi.listModels());const before=selections(await list());assert(!((await list()).find(m=>m.id==='base')?.downloaded));
+ const list=()=>getPage().evaluate(()=>window.hearApi.listModels());await until(async()=>{const m=(await list()).find(m=>m.id==='tiny');return m?.downloaded&&!m.verifying;});const before=selections(await list());assert(!((await list()).find(m=>m.id==='base')?.downloaded));
  await getPage().evaluate(()=>window.hearApi.send({t:'downloadModel',id:'base'}));
  const staging=await until(async()=>{const m=(await list()).find(m=>m.id==='base');const file=files(join(profile,'models/.versions/base')).find(p=>p.endsWith('.part')&&statSync(p).size>0&&statSync(p).size<expected.bytes);return m?.downloading&&file;});
  const partialBytes=statSync(staging).size;assert(partialBytes>0&&partialBytes<expected.bytes);
@@ -16,7 +16,7 @@ export async function cancelAndRestartRetry({getPage,profile,stop,start}){
  await until(async()=>{const m=(await list()).find(m=>m.id==='base');return m&&!m.downloading&&!m.cancelling&&!m.cancelFailed;});
  assert(!existsSync(staging),'Explicit cancellation removes transaction staging by design');
  assert.deepEqual(selections(await list()),before);assert.equal((await list()).find(m=>m.id==='tiny').downloaded,true);
- await stop();await start();assert.deepEqual(selections(await list()),before);
+ await stop();await start();await until(async()=>{const m=(await list()).find(m=>m.id==='tiny');return m?.downloaded&&!m.verifying;});assert.deepEqual(selections(await list()),before);
  assert.equal((await list()).find(m=>m.id==='base').downloaded,false);
  await getPage().evaluate(()=>window.hearApi.send({t:'downloadModel',id:'base'}));
  await until(async()=>{const m=(await list()).find(m=>m.id==='base');return m?.downloaded&&!m.downloading&&!m.verifying;},1200000);
