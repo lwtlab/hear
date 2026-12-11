@@ -1,0 +1,2 @@
+# Compatibility fixtures retain the exact bytes produced by the published app.
+ci/fixtures/published-2.0-recording/* -text
