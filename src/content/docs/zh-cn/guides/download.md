@@ -3,21 +3,23 @@ title: 下载
 description: AIHear 分发渠道与安装要求。
 ---
 
-## AIHear 2.1.0 直接下载候选
+## AIHear 2.1.0 直接下载
 
-以下链接为 2.1.0 发布准备。候选仍在验收与发布流程中；附件尚不可下载不代表已经正式发布。
+请按平台选择安装包。Mac App Store 版本遵循 Apple 独立审核流程。
 
 | 平台 | 安装包 |
 | --- | --- |
 | macOS Apple 芯片，macOS 13 或更新版本 | [DMG](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-arm64.dmg) |
-| Windows x64 | [NSIS 安装器，未签名](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-windows-x64.exe) |
+| Windows x64，Windows 10 build 19041 或更新版本 | [NSIS 安装器，未签名](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-windows-x64.exe) |
 | Linux x64，基于 Ubuntu 24.04 构建 | [deb](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-linux-x64.deb) · [AppImage](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-linux-x64.AppImage) |
 
-Windows 安装器未签名，系统可能显示未知发布者或 SmartScreen 提示。应用／进程树系统音采集仍未验收，使用前须在目标机器验证。不承诺旧版 1.x Windows 压缩包能自动升级到本版。
+Windows 和 Linux 包含 Whisper、SenseVoice、Qwen3-ASR GGUF 的 CUDA 加速，并已随包提供 CUDA 12.8.1 运行库，无需另装 CUDA Toolkit。已验证的 NVIDIA 驱动基线为 Windows 572.61、Linux 570.124.06 或更新版本；保留 Pascal GTX 10 系列支持。三个引擎分别通过了实际 GPU 推理和无 CUDA 设备时的 CPU 后备验收。
 
-Linux 需要可用且兼容 PulseAudio 的音频服务。AppImage 还需要宿主支持 FUSE，不能用 deb 的依赖安装结果代替 AppImage 兼容性验收。请勿通过关闭 Electron sandbox 绕过安装问题。
+Windows 安装器未签名，系统可能显示未知发布者或 SmartScreen 提示。系统音采集已通过播放器窗口测试；请在目标应用和音频设备上确认兼容性。不承诺旧版 1.x Windows 压缩包能自动升级到本版。
 
-本轮 macOS 候选不支持 Intel Mac。GGUF 语音模型用于实时字幕前，请先验证目标机器上的性能。
+Linux 需要可用且兼容 PulseAudio 的音频服务。在限制用户命名空间的 Ubuntu 24.04 上建议使用 deb。AppImage 需要 FUSE 2 和可用的用户命名空间，可能需要仅针对应用的 AppArmor 授权；其原始启动包装已独立于 deb 验证。请勿通过关闭 Electron sandbox 绕过安装问题。
+
+macOS 不支持 Intel Mac。Parakeet 仅提供给 macOS 14 或更新版本，使用 FluidAudio／Core ML；其余 macOS 功能支持 macOS 13 或更新版本。GGUF 语音模型用于实时字幕前，请先验证目标机器上的性能。
 
 ## Mac App Store
 

@@ -1,16 +1,17 @@
 ---
 title: What's new
-description: What changed in AI Hear 2.0, compared to 1.x.
+description: Latest AI Hear improvements and release history.
 ---
 
-## 2.1.0 release candidate
+## 2.1.0
 
 - Qwen3-ASR GGUF models join the existing MLX options on supported platforms. Check performance on your own machine before using GGUF for live captions.
 - Cancel model downloads, verify installed model integrity, and repair damaged models while retaining your selections.
 - More accurate saved audio durations and playback during compression.
-- Direct-download candidates for Windows x64 and Linux x64, alongside macOS Apple silicon.
+- Direct downloads for Windows x64 and Linux x64, alongside macOS Apple silicon. Whisper, SenseVoice and Qwen3-ASR GGUF include bundled CUDA 12.8.1 runtime libraries, with Pascal support and CPU fallback.
+- Fix Parakeet TDT v3 and Japanese loading and self-tests after a fresh model installation. Verify and preserve older model layouts for rollback.
 
-The Windows installer is unsigned and may trigger publisher or SmartScreen prompts. Windows application/process-tree audio capture remains unverified. Installation, audio-device behavior and upgrade support are assessed separately for each platform and installer format.
+The Windows installer is unsigned and may trigger publisher or SmartScreen prompts. Windows system audio capture has been tested with a player window; check compatibility with your application and audio device. Installation, audio-device behavior and upgrade support are assessed separately for each platform and installer format.
 
 See the [download guide](../download/) for distribution options. Mac App Store availability follows Apple's separate review process.
 

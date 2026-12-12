@@ -1,16 +1,17 @@
 ---
 title: 更新日志
-description: AI Hear 2.0 相对 1.x 的变化。
+description: AI Hear 最新改进和版本记录。
 ---
 
-## 2.1.0 发布候选
+## 2.1.0
 
 - 在受支持的平台增加 Qwen3-ASR GGUF 模型，保留现有 MLX 选项。用于实时字幕前，请先验证本机性能。
 - 支持取消模型下载，核验已安装模型完整性并修复损坏模型，保留既有选择。
 - 改进已保存音频时长的准确性，压缩期间仍可播放。
-- 在 macOS Apple 芯片版本之外，准备 Windows x64、Linux x64 直接下载候选。
+- 在 macOS Apple 芯片版本之外，提供 Windows x64、Linux x64 直接下载版。Whisper、SenseVoice、Qwen3-ASR GGUF 随包提供 CUDA 12.8.1 运行库，保留 Pascal 支持和 CPU 后备路径。
+- 修复 Parakeet TDT v3 和日本語模型在首次安装后的加载与自测问题，校验并保留旧布局以支持回退。
 
-本轮 Windows 安装器未签名，可能出现发布者或 SmartScreen 提示。Windows 应用／进程树系统音采集仍未验收。各平台与安装格式的安装、音频设备和升级结果分别验证。
+本轮 Windows 安装器未签名，可能出现发布者或 SmartScreen 提示。Windows 系统音采集已通过播放器窗口测试；请在目标应用和音频设备上确认兼容性。各平台与安装格式的安装、音频设备和升级结果分别验证。
 
 分发入口见[下载指南](../download/)。Mac App Store 上架进度遵循 Apple 的独立审核流程。
 

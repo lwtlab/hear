@@ -3,21 +3,23 @@ title: Download
 description: AIHear distribution options and release requirements.
 ---
 
-## AIHear 2.1.0 direct-download candidates
+## AIHear 2.1.0 direct downloads
 
-These links are prepared for the 2.1.0 release. Candidate validation and publication are still in progress; an unavailable asset is not a completed release.
+Download the installer for your platform. The macOS App Store follows its own Apple review schedule.
 
 | Platform | Installer |
 | --- | --- |
 | macOS Apple silicon, macOS 13 or later | [DMG](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-arm64.dmg) |
-| Windows x64 | [NSIS installer, unsigned](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-windows-x64.exe) |
+| Windows x64, Windows 10 build 19041 or later | [NSIS installer, unsigned](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-windows-x64.exe) |
 | Linux x64, Ubuntu 24.04 build baseline | [deb](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-linux-x64.deb) · [AppImage](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-linux-x64.AppImage) |
 
-The Windows installer is unsigned. Windows may show an unknown-publisher or SmartScreen prompt. Application/process-tree system audio capture remains unverified; do not rely on it until it has been checked on your machine. No automatic upgrade from the old 1.x Windows archive is promised.
+Windows and Linux include CUDA acceleration for Whisper, SenseVoice and Qwen3-ASR GGUF. CUDA 12.8.1 runtime libraries are bundled; you do not need to install the CUDA Toolkit. The validated NVIDIA driver baseline is 572.61 or newer on Windows and 570.124.06 or newer on Linux. Pascal GTX 10-series support is retained. Each engine has been checked with real GPU inference and with no CUDA device using CPU fallback.
 
-Linux needs a working PulseAudio-compatible audio service. AppImage also needs its host's FUSE support; deb dependencies do not establish AppImage compatibility. Do not disable the Electron sandbox to work around an installation problem.
+The Windows installer is unsigned. Windows may show an unknown-publisher or SmartScreen prompt. System audio capture has been tested with a player window; check compatibility with your application and audio device. No automatic upgrade from the old 1.x Windows archive is promised.
 
-Intel Macs are not supported by the 2.1.0 macOS candidate. GGUF speech recognition performance must be checked on the target machine before use for live captions.
+Linux needs a working PulseAudio-compatible audio service. The DEB is recommended on restricted Ubuntu 24.04 hosts. AppImage needs FUSE 2 and permitted user namespaces; an application-specific AppArmor permission may be needed. The AppImage wrapper is validated separately from the DEB. Do not disable the Electron sandbox to work around an installation problem.
+
+Intel Macs are not supported. Parakeet is offered only on macOS 14 or later, using FluidAudio/Core ML. The other macOS features support macOS 13 or later. GGUF speech recognition performance must be checked on the target machine before use for live captions.
 
 ## Mac App Store
 
