@@ -9,7 +9,8 @@ export async function nativeExport({page,pid,recordingId,destination,type}) {
   if(linuxDefault)assert(!existsSync(linuxDefault),'Refuse an overwrite in the disposable runner home');
   // Keep the real production IPC and native save dialog; only type into our process.
   const result=page.evaluate(({recordingId,type})=>window.hearApi.exportRecording(recordingId,type,'raw'),{recordingId,type});
-  result.catch(()=>{});
+  let invocationState={state:'pending'};
+  result.then(value=>{invocationState={state:'resolved',value};},error=>{invocationState={state:'rejected',name:error.name,message:error.message};});
   const end=Date.now()+25000; let dialog;
   while(Date.now()<end&&!dialog){
     if(process.platform==='linux'){
@@ -23,7 +24,16 @@ export async function nativeExport({page,pid,recordingId,destination,type}) {
     }
     if(!dialog) await delay(250);
   }
-  assert(dialog,'Owned native save dialog not found');
+  if(!dialog){
+    // Retain bounded observations from our disposable CI process only. Do not
+    // alter dialog selection or waive a failed native export.
+    let ownedWindows;
+    if(process.platform==='win32'){
+      const script=`Add-Type -AssemblyName UIAutomationClient; $p=Get-Process -Id ${pid} -ErrorAction SilentlyContinue; if(-not $p){@{alive=$false}|ConvertTo-Json -Compress;exit}; $c=New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty,${pid}); $rows=@(); foreach($w in [System.Windows.Automation.AutomationElement]::RootElement.FindAll([System.Windows.Automation.TreeScope]::Descendants,$c)){if($w.Current.ControlType -eq [System.Windows.Automation.ControlType]::Window){$rows+=@{title=$w.Current.Name;class=$w.Current.ClassName;handle=$w.Current.NativeWindowHandle;offscreen=$w.Current.IsOffscreen}}}; @{alive=$true;session=$p.SessionId;mainWindowHandle=$p.MainWindowHandle.ToInt64();windows=$rows}|ConvertTo-Json -Compress -Depth 4`;
+      try{ownedWindows=JSON.parse(execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(script,'utf16le').toString('base64')],{encoding:'utf8',timeout:15000}));}catch(error){ownedWindows={probeError:error.message};}
+    }
+    throw Error('Owned native save dialog not found: '+JSON.stringify({type,invocationState,ownedWindows}));
+  }
   if(process.platform==='linux'){
     execFileSync('xdotool',['windowactivate','--sync',dialog]);
     await delay(700);
