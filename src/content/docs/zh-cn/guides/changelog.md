@@ -3,6 +3,9 @@ title: 更新日志
 description: AI Hear 最新改进和版本记录。
 ---
 
+2026-12-13：Windows 2.1.0 因开启实时字幕时弹出终端窗口而撤回。修复版本状态见[下载页](../download/)，macOS 和 Linux 继续提供下载。
+
+
 ## 2.1.0
 
 - 在受支持的平台增加 Qwen3-ASR GGUF 模型，保留现有 MLX 选项。用于实时字幕前，请先验证本机性能。

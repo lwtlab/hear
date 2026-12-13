@@ -5,12 +5,12 @@ description: AIHear 分发渠道与安装要求。
 
 ## AIHear 2.1.0 直接下载
 
-请按平台选择安装包。Mac App Store 版本遵循 Apple 独立审核流程。
+Windows 2.1.0 因开启实时字幕时会弹出终端窗口而撤回，安装包和自动更新入口暂时停用。macOS 和 Linux 继续提供下载。Mac App Store 版本遵循 Apple 独立审核流程。
 
 | 平台 | 安装包 |
 | --- | --- |
 | macOS Apple 芯片，macOS 13 或更新版本 | [DMG](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-arm64.dmg) |
-| Windows x64，Windows 10 build 19041 或更新版本 | [NSIS 安装器，未签名](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-windows-x64.exe) |
+| Windows x64，Windows 10 build 19041 或更新版本 | 2.1.0 已撤回；修复后重新提供下载 |
 | Linux x64，基于 Ubuntu 24.04 构建 | [deb](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-linux-x64.deb) · [AppImage](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-linux-x64.AppImage) |
 
 Windows 和 Linux 包含 Whisper、SenseVoice、Qwen3-ASR GGUF 的 CUDA 加速，并已随包提供 CUDA 12.8.1 运行库，无需另装 CUDA Toolkit。已验证的 NVIDIA 驱动基线为 Windows 572.61、Linux 570.124.06 或更新版本；保留 Pascal GTX 10 系列支持。三个引擎分别通过了实际 GPU 推理和无 CUDA 设备时的 CPU 后备验收。

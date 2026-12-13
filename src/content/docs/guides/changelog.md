@@ -3,6 +3,9 @@ title: What's new
 description: Latest AI Hear improvements and release history.
 ---
 
+Windows 2.1.0 was withdrawn on 2026-12-13 due to a console window appearing when live captions start. See [downloads](../download/) for the replacement status. macOS and Linux remain available.
+
+
 ## 2.1.0
 
 - Qwen3-ASR GGUF models join the existing MLX options on supported platforms. Check performance on your own machine before using GGUF for live captions.
