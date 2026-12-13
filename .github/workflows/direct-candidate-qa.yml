@@ -99,7 +99,9 @@ jobs:
       - name: Install Windows production NSIS
         if: runner.os == 'Windows'
         shell: pwsh
-        run: ./ci/qa-install-windows.ps1
+        run: |
+          ./ci/qa-windows-version.test.ps1
+          ./ci/qa-install-windows.ps1
       - name: Ordinary launch and installed file/model checks
         run: |
           if [[ "$RUNNER_OS" == Linux ]]; then
