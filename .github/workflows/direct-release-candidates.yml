@@ -128,6 +128,13 @@ jobs:
         if: runner.os == 'Windows'
         run: node ci/private-step.mjs windows-toolchain app/apps/desktop node "$GITHUB_WORKSPACE/ci/prepare-windows-builder.mjs"
       - run: node ci/private-step.mjs typecheck app pnpm typecheck
+      - name: Windows stdio daemons must not inherit or allocate a console
+        if: runner.os == 'Windows'
+        run: >-
+          node ci/private-step.mjs console-regression core bash -c
+          'rustc --edition 2021 --test crates/asr-command/src/stdio_process.rs
+          -o "$RUNNER_TEMP/hear-stdio-console-tests.exe" &&
+          "$RUNNER_TEMP/hear-stdio-console-tests.exe" windows_stdio_daemon_has_no_console --nocapture'
       - run: node ci/private-step.mjs core-build app bash scripts/ci-core.sh
       - run: node ci/private-step.mjs asr-build app/apps/desktop bash scripts/build-myserver.sh
       - name: Build locked Qwen runtime
