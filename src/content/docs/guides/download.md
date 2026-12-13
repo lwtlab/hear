@@ -3,15 +3,15 @@ title: Download
 description: AIHear distribution options and release requirements.
 ---
 
-## AIHear 2.1.0 direct downloads
+## AIHear direct downloads
 
-Windows 2.1.0 has been withdrawn because starting live captions can open a console window. Its installer and automatic-update feed are temporarily unavailable. macOS and Linux downloads remain available. The macOS App Store follows its own Apple review schedule.
+Windows 2.1.1 fixes the console window that could appear when starting live captions in 2.1.0. Existing Windows 2.1.0 users should update. macOS and Linux remain at 2.1.0 with unchanged installers. The macOS App Store follows its own Apple review schedule.
 
 | Platform | Installer |
 | --- | --- |
-| macOS Apple silicon, macOS 13 or later | [DMG](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-arm64.dmg) |
-| Windows x64, Windows 10 build 19041 or later | 2.1.0 withdrawn; a corrected download is being prepared |
-| Linux x64, Ubuntu 24.04 build baseline | [deb](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-linux-x64.deb) · [AppImage](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-linux-x64.AppImage) |
+| macOS Apple silicon, macOS 13 or later | 2.1.0 [DMG](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-arm64.dmg) |
+| Windows x64, Windows 10 build 19041 or later | [2.1.1 NSIS installer](https://github.com/lwtlab/hear/releases/download/v2.1.1/AIHear-2.1.1-windows-x64.exe) |
+| Linux x64, Ubuntu 24.04 build baseline | 2.1.0 [deb](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-linux-x64.deb) · [AppImage](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-linux-x64.AppImage) |
 
 Windows and Linux include CUDA acceleration for Whisper, SenseVoice and Qwen3-ASR GGUF. CUDA 12.8.1 runtime libraries are bundled; you do not need to install the CUDA Toolkit. The validated NVIDIA driver baseline is 572.61 or newer on Windows and 570.124.06 or newer on Linux. Pascal GTX 10-series support is retained. Each engine has been checked with real GPU inference and with no CUDA device using CPU fallback.
 

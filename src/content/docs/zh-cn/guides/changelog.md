@@ -3,8 +3,13 @@ title: 更新日志
 description: AI Hear 最新改进和版本记录。
 ---
 
-2026-12-13：Windows 2.1.0 因开启实时字幕时弹出终端窗口而撤回。修复版本状态见[下载页](../download/)，macOS 和 Linux 继续提供下载。
+## 2.1.1 — Windows
 
+- 修复使用 Whisper、SenseVoice 或 Qwen3-ASR 开启实时字幕时弹出终端窗口的问题。
+- 后台模型预热和音频处理不再显示终端窗口。
+- Windows 2.1.0 于 2026-12-13 撤回，已安装用户请从[下载页](../download/)更新至 2.1.1。
+
+macOS 和 Linux 继续使用原有 2.1.0 安装包。
 
 ## 2.1.0
 
