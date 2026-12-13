@@ -1,9 +1,11 @@
 import {encryptLog} from './log-crypto.mjs';
 import {verifyCandidate} from './verify-direct-candidate.mjs';
+const version=process.env.CANDIDATE_VERSION??'2.1.0';
+if(!/^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/.test(version))throw Error('Invalid expected candidate version');
 const {CANDIDATE_RUN:run,CANDIDATE_ATTEMPT:attempt,SOURCE_SHA:source,CANDIDATE_WORKFLOW:workflow}=process.env;
 if(!/^[a-f0-9]{40}$/.test(source)||!/^[a-f0-9]{40}$/.test(workflow)||!/^\d+$/.test(run)||!/^\d+$/.test(attempt))throw Error('Explicit immutable identity required');
 if(process.argv.includes('--assets')) {
- verifyCandidate('candidate',{source,workflow,run,attempt,platform:process.platform+'-'+process.arch});
+ verifyCandidate('candidate',{source,workflow,run,attempt,version,platform:process.platform+'-'+process.arch});
  console.log('Source-bound candidate digests verified before installation');
 }else{
  encryptLog(Buffer.from('preflight'),process.env.HEAR_LOG_PUBLIC_KEY);
