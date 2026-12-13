@@ -7,6 +7,7 @@ description: Latest AI Hear improvements and release history.
 
 - Fix the terminal window that could appear when starting live captions with Whisper, SenseVoice or Qwen3-ASR.
 - Keep background model prewarming and audio processing hidden.
+- Fix an intermittent startup crash during CPU fallback on affected NVIDIA drivers.
 - Windows 2.1.0 was withdrawn on 2026-12-13. Existing users should install 2.1.1 from [downloads](../download/).
 
 macOS and Linux retain their unchanged 2.1.0 packages.
