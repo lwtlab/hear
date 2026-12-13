@@ -1,4 +1,5 @@
 name: Installed direct candidate QA
+run-name: Installed direct ${{ inputs.source_sha }} candidate ${{ inputs.candidate_run }}
 on:
   workflow_dispatch:
     inputs:
