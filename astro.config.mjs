@@ -75,13 +75,13 @@ export default defineConfig({
             //   },
             //   link: "/guides/pricing/",
             // },
-            // {
-            //   label: "Download",
-            //   translations: {
-            //     "zh-CN": "下载",
-            //   },
-            //   link: "/guides/download/",
-            // },
+            {
+              label: "Download",
+              translations: {
+                "zh-CN": "下载",
+              },
+              link: "/guides/download/",
+            },
             {
               label: "Feedback",
               translations: {
