@@ -15,7 +15,7 @@ const req=createRequire(join(root,'qa-deps/package.json'));
 const {chromium}=req('playwright-core');
 import {verifyCandidate} from './verify-direct-candidate.mjs';
 const SINGLE_FILE_MODELS={tiny:{repoFile:'ggml-tiny.bin',sizeBytes:77691713,sha256:'be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21'}};
-const candidate=verifyCandidate(join(root,'candidate'),{source:process.env.SOURCE_SHA,workflow:process.env.CANDIDATE_WORKFLOW,run:process.env.CANDIDATE_RUN,attempt:process.env.CANDIDATE_ATTEMPT,platform:process.platform+'-'+process.arch});
+const candidate=verifyCandidate(join(root,'candidate'),{source:process.env.SOURCE_SHA,workflow:process.env.CANDIDATE_WORKFLOW,run:process.env.CANDIDATE_RUN,attempt:process.env.CANDIDATE_ATTEMPT,version:process.env.CANDIDATE_VERSION??'2.1.0',platform:process.platform+'-'+process.arch});
 const executable=resolve(process.env.QA_EXECUTABLE);
 assert(existsSync(executable));
 mkdirSync(out,{recursive:true,mode:0o700});

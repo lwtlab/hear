@@ -15,6 +15,11 @@ on:
       candidate_workflow:
         required: true
         type: string
+      candidate_version:
+        description: Exact expected application version
+        required: true
+        default: '2.1.0'
+        type: string
       target:
         description: Installed platform to verify
         required: true
@@ -39,6 +44,7 @@ jobs:
       run:
         shell: bash
     env:
+      CANDIDATE_VERSION: ${{ inputs.candidate_version }}
       CANDIDATE_RUN: ${{ inputs.candidate_run }}
       CANDIDATE_ATTEMPT: ${{ inputs.candidate_attempt }}
       CANDIDATE_WORKFLOW: ${{ inputs.candidate_workflow }}
@@ -69,14 +75,14 @@ jobs:
         run: |
           sudo apt-get -o Acquire::Retries=2 update -qq
           sudo apt-get install -y --no-install-recommends xvfb x11-utils xdotool openbox dbus-x11 fonts-noto-cjk pulseaudio pulseaudio-utils libpulse0
-          sudo apt-get install -y --no-install-recommends ./candidate/AIHear-2.1.0-linux-x64.deb
+          sudo apt-get install -y --no-install-recommends "./candidate/AIHear-${CANDIDATE_VERSION}-linux-x64.deb"
           echo 'QA_EXECUTABLE=/opt/AIHear/aihear' >> "$GITHUB_ENV"
       - name: Install Windows production NSIS
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $target = Join-Path $env:RUNNER_TEMP 'AIHearReleaseQA'
-          $p = Start-Process -FilePath "$pwd/candidate/AIHear-2.1.0-windows-x64.exe" -ArgumentList '/S',"/D=$target" -Wait -PassThru
+          $p = Start-Process -FilePath "$pwd/candidate/AIHear-$($env:CANDIDATE_VERSION)-windows-x64.exe" -ArgumentList '/S',"/D=$target" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "NSIS installation failed: $($p.ExitCode)" }
           "QA_EXECUTABLE=$target/AIHear.exe" >> $env:GITHUB_ENV
       - name: Ordinary launch and installed file/model checks
