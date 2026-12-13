@@ -20,6 +20,10 @@ on:
         required: true
         default: '2.1.0'
         type: string
+      upgrade_baseline:
+        description: Optional exact original Windows candidate identity JSON for an installer upgrade
+        required: false
+        type: string
       target:
         description: Installed platform to verify
         required: true
@@ -45,6 +49,7 @@ jobs:
         shell: bash
     env:
       CANDIDATE_VERSION: ${{ inputs.candidate_version }}
+      UPGRADE_BASELINE: ${{ inputs.upgrade_baseline }}
       CANDIDATE_RUN: ${{ inputs.candidate_run }}
       CANDIDATE_ATTEMPT: ${{ inputs.candidate_attempt }}
       CANDIDATE_WORKFLOW: ${{ inputs.candidate_workflow }}
@@ -69,6 +74,20 @@ jobs:
           github-token: ${{ github.token }}
       - name: Verify every asset before executing the installer
         run: node ci/qa-direct-preflight.mjs --assets
+      - name: Validate optional original installer identity
+        if: runner.os == 'Windows'
+        id: upgrade
+        run: node ci/qa-upgrade-baseline.mjs --prepare
+      - uses: actions/download-artifact@v4
+        if: runner.os == 'Windows' && inputs.upgrade_baseline != ''
+        with:
+          name: hear-direct-win32-x64-${{ steps.upgrade.outputs.run }}-${{ steps.upgrade.outputs.attempt }}
+          path: prior-candidate
+          run-id: ${{ steps.upgrade.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: Verify the original installer before upgrade
+        if: runner.os == 'Windows' && inputs.upgrade_baseline != ''
+        run: node ci/qa-upgrade-baseline.mjs --verify
       - run: npm install --prefix qa-deps --ignore-scripts --no-audit --no-fund playwright-core@1.61.1
       - name: Install Linux production deb
         if: runner.os == 'Linux'
@@ -80,11 +99,7 @@ jobs:
       - name: Install Windows production NSIS
         if: runner.os == 'Windows'
         shell: pwsh
-        run: |
-          $target = Join-Path $env:RUNNER_TEMP 'AIHearReleaseQA'
-          $p = Start-Process -FilePath "$pwd/candidate/AIHear-$($env:CANDIDATE_VERSION)-windows-x64.exe" -ArgumentList '/S',"/D=$target" -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "NSIS installation failed: $($p.ExitCode)" }
-          "QA_EXECUTABLE=$target/AIHear.exe" >> $env:GITHUB_ENV
+        run: ./ci/qa-install-windows.ps1
       - name: Ordinary launch and installed file/model checks
         run: |
           if [[ "$RUNNER_OS" == Linux ]]; then
@@ -127,6 +142,8 @@ jobs:
           name: hear-installed-qa-${{ matrix.id }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             qa-results/report.json
+            qa-results/installer-upgrade.json
+            qa-results/upgrade-baseline-verified.json
             qa-results/*.png
           retention-days: 14
           if-no-files-found: ignore
