@@ -24,7 +24,7 @@ async function until(fn,ms=120000){const end=Date.now()+ms;let last;while(Date.n
 const save=()=>fs.writeFileSync(reportPath,JSON.stringify(report,null,2)+'\n');
 function run(name,args,timeout=10000){try{return execFileSync(name,args,{encoding:'utf8',timeout,stdio:['ignore','pipe','pipe']}).trim();}catch(error){if(name==='/usr/bin/python3'&&error.stderr)console.error(error.stderr.toString());throw error;}}
 async function stop(){try{if(browser)await browser.close();}finally{browser=null;await stopOwnedChild(child);child=null;}}
-const env={...process.env};for(const k of Object.keys(env))if(k.startsWith('HEAR_')||['NODE_OPTIONS','ELECTRON_RUN_AS_NODE','ELECTRON_DISABLE_SANDBOX','ELECTRON_RENDERER_URL'].includes(k))delete env[k];
+const env={...process.env,GDK_BACKEND:'x11'};delete env.WAYLAND_DISPLAY;for(const k of Object.keys(env))if(k.startsWith('HEAR_')||['NODE_OPTIONS','ELECTRON_RUN_AS_NODE','ELECTRON_DISABLE_SANDBOX','ELECTRON_RENDERER_URL'].includes(k))delete env[k];
 async function start(debug=true){
  const fd=fs.openSync(join(out,phase+'-launch.log'),'a',0o600),args=['--user-data-dir='+profile,'--lang=en-US'];let port;
  if(debug){const s=createServer();await new Promise(r=>s.listen(0,'127.0.0.1',r));port=s.address().port;await new Promise(r=>s.close(r));args.push('--remote-debugging-address=127.0.0.1','--remote-debugging-port='+port);}
@@ -58,10 +58,10 @@ async function nativeExport(id,type){
  const properties=run('xprop',['-id',dialog,'_NET_WM_WINDOW_TYPE','_NET_WM_PID','WM_CLASS','WM_NAME']);
  run('scrot',['--overwrite',join(out,'save-dialog-'+type+'.png')]);
  const dialogPid=Number(run('xprop',['-id',dialog,'_NET_WM_PID']).split('=').pop().trim());assert(Number.isSafeInteger(dialogPid)&&dialogPid>1);
- const accessibleInteraction=JSON.parse(run('/usr/bin/python3',[join(root,'ci/qa-native-save.py'),String(dialogPid),destination],25000));
+ const nativeInteraction=JSON.parse(run('/usr/bin/python3',[join(root,'ci/qa-native-save-x11.py'),String(dialogPid),destination],25000));
  await until(()=>{if(failure)throw failure;return outcome;},30000);await request;assert(outcome.ok);assert.equal(resolve(outcome.path),resolve(destination));const text=fs.readFileSync(destination,'utf8');assert.match(text,/thousands of miles/i);
  if(type==='vtt')assert.match(text,/^WEBVTT/);if(type==='srt')assert.match(text,/\d{2}:\d{2}:\d{2},\d{3} -->/);
- return{status:'PASS',dialog,dialogProperties:properties,accessibleInteraction,output:basename(destination),bytes:Buffer.byteLength(text),sha256:await hash(destination)};
+ return{status:'PASS',dialog,dialogProperties:properties,nativeInteraction,output:basename(destination),bytes:Buffer.byteLength(text),sha256:await hash(destination)};
 }
 try{
  // This is a test-machine prerequisite, before any app operation. Introspection

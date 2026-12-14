@@ -59,7 +59,7 @@ jobs:
       - name: Prepare native GUI and exact published baseline
         run: |
           sudo apt-get -o Acquire::Retries=2 update -qq
-          sudo apt-get install -y --no-install-recommends xvfb x11-utils scrot python3-gi gir1.2-atspi-2.0 at-spi2-core dbus-x11 fonts-noto-cjk pulseaudio-utils libpulse0
+          sudo apt-get install -y --no-install-recommends xvfb x11-utils scrot python3-gi gir1.2-atspi-2.0 at-spi2-core libxtst6 dbus-x11 fonts-noto-cjk pulseaudio-utils libpulse0
           mkdir baseline
           curl --fail --location --silent --show-error --retry 2 --max-time 600 -o baseline/AIHear-2.1.0-linux-x64.deb https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-linux-x64.deb
           curl --fail --location --silent --show-error --retry 2 --max-time 60 -o baseline/AIHear-2.1.0-linux-x64.deb.manifest.json https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-linux-x64.deb.manifest.json
