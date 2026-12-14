@@ -22,7 +22,7 @@ const {chromium}=createRequire(join(root,'qa-deps/package.json'))('playwright-co
 const hash=async file=>{const h=createHash('sha256');for await(const b of fs.createReadStream(file))h.update(b);return h.digest('hex');};
 async function until(fn,ms=120000){const end=Date.now()+ms;let last;while(Date.now()<end){try{last=await fn();if(last)return last;}catch(e){if(e.fatal)throw e;last=e;}await delay(150);}throw Error('Deadline: '+String(last));}
 const save=()=>fs.writeFileSync(reportPath,JSON.stringify(report,null,2)+'\n');
-function run(name,args){return execFileSync(name,args,{encoding:'utf8',timeout:10000,stdio:['ignore','pipe','ignore']}).trim();}
+function run(name,args,timeout=10000){return execFileSync(name,args,{encoding:'utf8',timeout,stdio:['ignore','pipe','ignore']}).trim();}
 async function stop(){try{if(browser)await browser.close();}finally{browser=null;await stopOwnedChild(child);child=null;}}
 const env={...process.env};for(const k of Object.keys(env))if(k.startsWith('HEAR_')||['NODE_OPTIONS','ELECTRON_RUN_AS_NODE','ELECTRON_DISABLE_SANDBOX','ELECTRON_RENDERER_URL'].includes(k))delete env[k];
 async function start(debug=true){
@@ -56,11 +56,12 @@ async function nativeExport(id,type){
   return windows().find(w=>{if(before.has(w))return false;try{const props=run('xprop',['-id',w,'_NET_WM_WINDOW_TYPE','_NET_WM_PID','WM_CLASS','WM_NAME']);return /_NET_WM_WINDOW_TYPE_DIALOG/.test(props)&&run('xwininfo',['-id',w]).includes('Map State: IsViewable')&&/aihear|save|portal|gtk/i.test(props);}catch{return false;}});
  },20000);
  const properties=run('xprop',['-id',dialog,'_NET_WM_WINDOW_TYPE','_NET_WM_PID','WM_CLASS','WM_NAME']);
- run('scrot',['--overwrite',join(out,'save-dialog-'+type+'.png')]);run('xdotool',['windowfocus','--sync',dialog]);run('xdotool',['key','--clearmodifiers','ctrl+l']);run('xdotool',['type','--clearmodifiers','--delay','1',destination]);run('xdotool',['key','--clearmodifiers','Return']);
- for(let i=0;i<3&&!outcome&&!failure;i++){await delay(500);if(!outcome&&!failure&&windows().includes(dialog)){run('xdotool',['windowfocus','--sync',dialog]);run('xdotool',['key','--clearmodifiers','Return']);}}
+ run('scrot',['--overwrite',join(out,'save-dialog-'+type+'.png')]);
+ const dialogPid=Number(run('xprop',['-id',dialog,'_NET_WM_PID']).split('=').pop().trim());assert(Number.isSafeInteger(dialogPid)&&dialogPid>1);
+ const accessibleInteraction=JSON.parse(run('/usr/bin/python3',[join(root,'ci/qa-native-save.py'),String(dialogPid),destination],25000));
  await until(()=>{if(failure)throw failure;return outcome;},30000);await request;assert(outcome.ok);assert.equal(resolve(outcome.path),resolve(destination));const text=fs.readFileSync(destination,'utf8');assert.match(text,/thousands of miles/i);
  if(type==='vtt')assert.match(text,/^WEBVTT/);if(type==='srt')assert.match(text,/\d{2}:\d{2}:\d{2},\d{3} -->/);
- return{status:'PASS',dialog,dialogProperties:properties,output:basename(destination),bytes:Buffer.byteLength(text),sha256:await hash(destination)};
+ return{status:'PASS',dialog,dialogProperties:properties,accessibleInteraction,output:basename(destination),bytes:Buffer.byteLength(text),sha256:await hash(destination)};
 }
 try{
  report.stage=phase;save();
