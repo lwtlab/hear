@@ -64,6 +64,10 @@ async function nativeExport(id,type){
  return{status:'PASS',dialog,dialogProperties:properties,accessibleInteraction,output:basename(destination),bytes:Buffer.byteLength(text),sha256:await hash(destination)};
 }
 try{
+ // This is a test-machine prerequisite, before any app operation. Introspection
+ // bindings alone do not install the org.a11y.Bus activation service.
+ const accessibility=run('dbus-send',['--session','--print-reply','--dest=org.a11y.Bus','/org/a11y/bus','org.a11y.Bus.GetAddress']);
+ assert.match(accessibility,/unix:/);report.testInfrastructure={accessibilityBus:'PASS-private-session-activation'};
  report.stage=phase;save();
  if(phase==='before'){
   const old=JSON.parse(fs.readFileSync(join(root,'baseline/AIHear-2.1.0-linux-x64.deb.manifest.json')));report.baseline=await verifyInstalled(old,'2.1.0','048a50c76ed3cb3a19925f154a445210098002f3');
