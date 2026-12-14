@@ -41,7 +41,7 @@ while time.monotonic()<end:
 assert len(entries)==1,{'message':'Expected one owned visible filename entry','entries':[(n,r) for _,n,r in entries]}
 entry,label,role=entries[0];editable=entry.get_editable_text_iface();assert editable is not None
 assert editable.set_text_contents(str(destination))
-assert entry.get_text_iface().get_text(0,-1)==str(destination),'Native filename differs after editing'
+assert Atspi.Text.get_text(entry,0,-1)==str(destination),'Native filename differs after editing'
 buttons=[]
 while time.monotonic()<end:
  buttons=[(n,name,r) for n,name,r in elements() if name.replace('_','').casefold()=='save' and r in ['push button','button'] and visible(n) and n.get_state_set().contains(Atspi.StateType.ENABLED)]
