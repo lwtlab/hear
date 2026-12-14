@@ -22,7 +22,7 @@ const {chromium}=createRequire(join(root,'qa-deps/package.json'))('playwright-co
 const hash=async file=>{const h=createHash('sha256');for await(const b of fs.createReadStream(file))h.update(b);return h.digest('hex');};
 async function until(fn,ms=120000){const end=Date.now()+ms;let last;while(Date.now()<end){try{last=await fn();if(last)return last;}catch(e){if(e.fatal)throw e;last=e;}await delay(150);}throw Error('Deadline: '+String(last));}
 const save=()=>fs.writeFileSync(reportPath,JSON.stringify(report,null,2)+'\n');
-function run(name,args,timeout=10000){return execFileSync(name,args,{encoding:'utf8',timeout,stdio:['ignore','pipe','ignore']}).trim();}
+function run(name,args,timeout=10000){try{return execFileSync(name,args,{encoding:'utf8',timeout,stdio:['ignore','pipe','pipe']}).trim();}catch(error){if(name==='/usr/bin/python3'&&error.stderr)console.error(error.stderr.toString());throw error;}}
 async function stop(){try{if(browser)await browser.close();}finally{browser=null;await stopOwnedChild(child);child=null;}}
 const env={...process.env};for(const k of Object.keys(env))if(k.startsWith('HEAR_')||['NODE_OPTIONS','ELECTRON_RUN_AS_NODE','ELECTRON_DISABLE_SANDBOX','ELECTRON_RENDERER_URL'].includes(k))delete env[k];
 async function start(debug=true){
