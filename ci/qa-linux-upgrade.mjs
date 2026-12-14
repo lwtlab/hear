@@ -71,7 +71,9 @@ try{
   const sample='/opt/AIHear/resources/resources/samples/en.wav';assert.equal(await hash(sample),'1577c1b3a7b62d24513c94bacca2e431555b5a1e0f4d43af235bf3296db87c67');
   await page.evaluate(sample=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Old file inference deadline')),120000);const off=window.hearApi.onEvent(e=>{if(e.t==='fileTranscribe'&&['done','error'].includes(e.job.phase)){off();clearTimeout(timer);e.job.phase==='done'?resolve():reject(Error(e.job.message));}});window.hearApi.send({t:'transcribeFile',path:sample});}),sample);
   const detail=await until(()=>page.evaluate(async()=>{const all=await window.hearApi.listRecordings();return all.length?await window.hearApi.getRecording(all[0].id):null;}));assert(detail.hasAudio);assert.match(detail.segments.map(s=>s.text).join(' '),/thousands of miles/i);
-  const audio=await until(()=>['audio.opus','audio.wav'].map(n=>join(profile,'recordings',detail.id,n)).find(p=>fs.existsSync(p)),60000);
+  // File completion precedes asynchronous WAV->Opus compaction. Bind the committed
+  // audio bytes only after that transaction, so upgrade retention remains exact.
+  const audio=join(profile,'recordings',detail.id,'audio.opus');await until(()=>fs.existsSync(audio)&&fs.statSync(audio).size>80&&!fs.existsSync(join(profile,'recordings',detail.id,'audio.wav')),60000);
   report.retained={recordingId:detail.id,segments:detail.segments,audioSha256:await hash(audio),audioFile:basename(audio),audioConfig:await page.evaluate(()=>window.hearApi.getAudioSettings()),modelId:'tiny'};
   const model=walk(join(profile,'models/.versions/tiny')).find(p=>basename(p)==='ggml-tiny.bin');assert(model);assert.equal(await hash(model),'be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21');report.retained.modelSha256=await hash(model);
   report.acceptance.baselineData='PASS-real-old-app-download-and-file-recording';report.status='PASS_BASELINE_READY_FOR_APT_UPGRADE';
@@ -86,5 +88,8 @@ try{
   report.nativeExports={};for(const type of ['txt','vtt','srt']){report.stage='native-export-'+type;save();report.nativeExports[type]=await nativeExport(old.recordingId,type);save();}
   report.acceptance.nativeExports='PASS-native-GTK-save-dialog-and-correct-txt-vtt-srt';report.status='PASS_DEFINED_UPGRADE_AND_NATIVE_EXPORTS';
  }
-}catch(e){report.status='FAIL';report.errorName=e.name;console.error(e.stack);process.exitCode=1;}
+}catch(e){report.status='FAIL';report.errorName=e.name;
+ try{if(report.retained){const dir=join(profile,'recordings',report.retained.recordingId);report.retainedAudioAtFailure=[];for(const name of fs.readdirSync(dir).filter(n=>/^audio\.(wav|opus)$/.test(n)))report.retainedAudioAtFailure.push({name,bytes:fs.statSync(join(dir,name)).size,sha256:await hash(join(dir,name))});}
+ if(phase==='after'){report.nativeWindowTreeAtFailure=run('xwininfo',['-root','-tree']);run('scrot',['--overwrite',join(out,'failure-screen.png')]);}}catch{}
+ console.error(e.stack);process.exitCode=1;}
 finally{try{await stop();report.cleanup=true;}catch(e){report.cleanup=false;console.error(e.stack);process.exitCode=1;}save();}
