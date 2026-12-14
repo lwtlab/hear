@@ -71,15 +71,15 @@ try{
   const sample='/opt/AIHear/resources/resources/samples/en.wav';assert.equal(await hash(sample),'1577c1b3a7b62d24513c94bacca2e431555b5a1e0f4d43af235bf3296db87c67');
   await page.evaluate(sample=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Old file inference deadline')),120000);const off=window.hearApi.onEvent(e=>{if(e.t==='fileTranscribe'&&['done','error'].includes(e.job.phase)){off();clearTimeout(timer);e.job.phase==='done'?resolve():reject(Error(e.job.message));}});window.hearApi.send({t:'transcribeFile',path:sample});}),sample);
   const detail=await until(()=>page.evaluate(async()=>{const all=await window.hearApi.listRecordings();return all.length?await window.hearApi.getRecording(all[0].id):null;}));assert(detail.hasAudio);assert.match(detail.segments.map(s=>s.text).join(' '),/thousands of miles/i);
-  await until(()=>fs.existsSync(join(profile,'recordings',detail.id,'audio.opus')),60000);const audio=join(profile,'recordings',detail.id,'audio.opus');
-  report.retained={recordingId:detail.id,segments:detail.segments,audioSha256:await hash(audio),audioConfig:await page.evaluate(()=>window.hearApi.getAudioSettings()),modelId:'tiny'};
+  const audio=await until(()=>['audio.opus','audio.wav'].map(n=>join(profile,'recordings',detail.id,n)).find(p=>fs.existsSync(p)),60000);
+  report.retained={recordingId:detail.id,segments:detail.segments,audioSha256:await hash(audio),audioFile:basename(audio),audioConfig:await page.evaluate(()=>window.hearApi.getAudioSettings()),modelId:'tiny'};
   const model=walk(join(profile,'models/.versions/tiny')).find(p=>basename(p)==='ggml-tiny.bin');assert(model);assert.equal(await hash(model),'be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21');report.retained.modelSha256=await hash(model);
   report.acceptance.baselineData='PASS-real-old-app-download-and-file-recording';report.status='PASS_BASELINE_READY_FOR_APT_UPGRADE';
  }else{
   const manifest=JSON.parse(fs.readFileSync(join(root,'candidate',`AIHear-${process.env.CANDIDATE_VERSION}-linux-x64.deb.manifest.json`)));report.upgraded=await verifyInstalled(manifest,process.env.CANDIDATE_VERSION,process.env.SOURCE_SHA);
   await start(false);await stop();await start();const old=report.retained;assert.deepEqual(await page.evaluate(()=>window.hearApi.getAudioSettings()),old.audioConfig);
   const m=await until(async()=>{const x=await tiny();return x?.downloaded&&!x.verifying&&x;});assert(m.activeFile);
-  const detail=await page.evaluate(id=>window.hearApi.getRecording(id),old.recordingId);assert(detail.hasAudio);assert.deepEqual(detail.segments,old.segments);assert.equal(await hash(join(profile,'recordings',old.recordingId,'audio.opus')),old.audioSha256);
+  const detail=await page.evaluate(id=>window.hearApi.getRecording(id),old.recordingId);assert(detail.hasAudio);assert.deepEqual(detail.segments,old.segments);assert.equal(await hash(join(profile,'recordings',old.recordingId,old.audioFile)),old.audioSha256);
   const model=walk(join(profile,'models/.versions/tiny')).find(p=>basename(p)==='ggml-tiny.bin');assert.equal(await hash(model),old.modelSha256);const test=await page.evaluate(()=>window.hearApi.runModelSelfTest('tiny','en'));assert(test.ok);assert.match(test.text,/thousands of miles/i);
   report.acceptance.packageUpgrade='PASS-actual-apt2.1.0-to2.1.2-same-opt-path';report.acceptance.profileRetention='PASS-settings-segments-audio-bytes';report.acceptance.modelReuse='PASS-existing-model-digest-selection-and-selftest';save();
   await page.getByText('en.wav',{exact:true}).first().click();await page.screenshot({path:join(out,'upgraded-recording.png')});
