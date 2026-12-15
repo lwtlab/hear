@@ -5,19 +5,21 @@ description: AIHear 分发渠道与安装要求。
 
 ## AIHear 直接下载
 
-Windows 2.1.1 修复了 2.1.0 开启实时字幕时弹出终端窗口的问题。已安装 Windows 2.1.0 的用户请更新。macOS 和 Linux 保持 2.1.0，安装包不变。Mac App Store 版本遵循 Apple 独立审核流程。
+Linux 2.1.2 修复麦克风启动失败时的提示与重试。Linux 2.1.0 已撤回，包括 2.1.1 发布页中镜像的旧包；已安装用户请更新到 2.1.2。Windows 保持 2.1.1，macOS 保持 2.1.0，安装包不变。Mac App Store 版本遵循 Apple 独立审核流程。
 
 | 平台 | 安装包 |
 | --- | --- |
 | macOS Apple 芯片，macOS 13 或更新版本 | 2.1.0 [DMG](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-arm64.dmg) |
 | Windows x64，Windows 10 build 19041 或更新版本 | [2.1.1 NSIS 安装包](https://github.com/lwtlab/hear/releases/download/v2.1.1/AIHear-2.1.1-windows-x64.exe) |
-| Linux x64，基于 Ubuntu 24.04 构建 | 2.1.0 [deb](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-linux-x64.deb) · [AppImage](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-linux-x64.AppImage) |
+| Linux x64，基于 Ubuntu 24.04 构建 | 2.1.2 [deb](https://github.com/lwtlab/hear/releases/download/v2.1.2/AIHear-2.1.2-linux-x64.deb) · [AppImage](https://github.com/lwtlab/hear/releases/download/v2.1.2/AIHear-2.1.2-linux-x64.AppImage) |
 
 Windows 和 Linux 包含 Whisper、SenseVoice、Qwen3-ASR GGUF 的 CUDA 加速，并已随包提供 CUDA 12.8.1 运行库，无需另装 CUDA Toolkit。已验证的 NVIDIA 驱动基线为 Windows 572.61、Linux 570.124.06 或更新版本；保留 Pascal GTX 10 系列支持。三个引擎分别通过了实际 GPU 推理和无 CUDA 设备时的 CPU 后备验收。
 
 Windows 安装器未签名，系统可能显示未知发布者或 SmartScreen 提示。系统音采集已通过播放器窗口测试；请在目标应用和音频设备上确认兼容性。不承诺旧版 1.x Windows 压缩包能自动升级到本版。
 
 Linux 需要可用且兼容 PulseAudio 的音频服务。在限制用户命名空间的 Ubuntu 24.04 上建议使用 deb。AppImage 需要 FUSE 2 和可用的用户命名空间，可能需要仅针对应用的 AppArmor 授权；其原始启动包装已独立于 deb 验证。请勿通过关闭 Electron sandbox 绕过安装问题。
+
+如果没有可用麦克风，请主动关闭麦克风，只转录系统声音；也可以连接麦克风后重试。应用不会静默替你更改输入选择。
 
 macOS 不支持 Intel Mac。Parakeet 仅提供给 macOS 14 或更新版本，使用 FluidAudio／Core ML；其余 macOS 功能支持 macOS 13 或更新版本。GGUF 语音模型用于实时字幕前，请先验证目标机器上的性能。
 

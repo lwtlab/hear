@@ -10,7 +10,7 @@ description: Latest AI Hear improvements and release history.
 - Retry live captions and global-shortcut dictation after a microphone becomes available.
 - Preserve existing model files, recordings and audio preferences during an upgrade.
 
-Linux packages are being rolled out. Windows remains at 2.1.1 and macOS at 2.1.0.
+Linux 2.1.0 has been withdrawn, including the old packages mirrored in 2.1.1. Update to 2.1.2 from [downloads](../download/). Windows remains at 2.1.1 and macOS at 2.1.0.
 
 ## 2.1.1 — Windows
 
@@ -19,9 +19,11 @@ Linux packages are being rolled out. Windows remains at 2.1.1 and macOS at 2.1.0
 - Fix an intermittent startup crash during CPU fallback on affected NVIDIA drivers.
 - Windows 2.1.0 was withdrawn on 2026-12-13. Existing users should install 2.1.1 from [downloads](../download/).
 
-macOS and Linux retain their unchanged 2.1.0 packages.
+At the 2.1.1 rollout, macOS and Linux retained 2.1.0. Linux has since moved to 2.1.2; macOS remains at 2.1.0.
 
 ## 2.1.0
+
+Windows and Linux 2.1.0 packages have been withdrawn; use the fixed versions in [downloads](../download/). macOS 2.1.0 remains available.
 
 - Qwen3-ASR GGUF models join the existing MLX options on supported platforms. Check performance on your own machine before using GGUF for live captions.
 - Cancel model downloads, verify installed model integrity, and repair damaged models while retaining your selections.
