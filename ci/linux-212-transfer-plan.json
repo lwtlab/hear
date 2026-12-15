@@ -1,0 +1,96 @@
+{
+  "releaseId": 482555351,
+  "tag": "v2.1.2",
+  "target": "601c0b63a0959667094deb51656cd71b61844580",
+  "source": "2d1ec19b325ace30ac443edbe764e5f49ca8eef3",
+  "candidateWorkflow": "b3aea491c18641be86034491b137f6ac6fb4a63e",
+  "candidateRun": "49314986484",
+  "candidateArtifact": {
+    "digest": "sha256:ae1de90293a06d0d460a0fa55dbbb279594b9cb7deefcd69d2eb3065947ec847",
+    "id": 16780983370,
+    "name": "hear-direct-linux-x64-49314986484-1",
+    "size_in_bytes": 2794317525
+  },
+  "assets": [
+    {
+      "name": "AIHear-2.1.0-arm64-mac.zip",
+      "bytes": 183444214,
+      "sha256": "dae43b101caf2e7b136bf329e515e6e803711a2563519f5676394cbfe2eeb568"
+    },
+    {
+      "name": "AIHear-2.1.0-arm64-mac.zip.blockmap",
+      "bytes": 186050,
+      "sha256": "1ddcb13b12c92ad990161ce796ba493967099d6da822d6abcfdd96e9c511844d"
+    },
+    {
+      "name": "AIHear-2.1.0-arm64.dmg",
+      "bytes": 185444131,
+      "sha256": "55a2f2b5bb8661210856d06d8e71f2105609024ed244a09fc400041673000850"
+    },
+    {
+      "name": "AIHear-2.1.0-arm64.manifest.json",
+      "bytes": 14465,
+      "sha256": "a710d85523e283c2c76b5e81b416cfd9c24e00736e4ca00dce4a5a266e129a71"
+    },
+    {
+      "name": "AIHear-2.1.1-windows-x64.exe",
+      "bytes": 1417591742,
+      "sha256": "6799570c9aebb7c84cb3f7c8e47f21c8659b173123ccb80bdf1dd8437e2aa067"
+    },
+    {
+      "name": "AIHear-2.1.1-windows-x64.exe.blockmap",
+      "bytes": 1465896,
+      "sha256": "fba16a1b731cc020e1c82092430948928b914fd32ea656b53046076fb065f461"
+    },
+    {
+      "name": "AIHear-2.1.1-windows-x64.exe.manifest.json",
+      "bytes": 19817,
+      "sha256": "b45c49540ae81ecce282e6225094553ed0ee9a2875905d79126fc64db0dd469c"
+    },
+    {
+      "name": "AIHear-2.1.2-SHA256SUMS.txt",
+      "bytes": 1437,
+      "sha256": "e8b85f3de71a2cac8004800dcf2af80f8595048f16596bcf4a4ed5dddb63ea47"
+    },
+    {
+      "name": "AIHear-2.1.2-candidates.json",
+      "bytes": 9590,
+      "sha256": "2d4050df4a68738a0bc43c457df83b6217b87c509bb1ac66ff26b8471f8a7c4f"
+    },
+    {
+      "name": "AIHear-2.1.2-linux-x64.AppImage",
+      "bytes": 1094039584,
+      "sha256": "d41555cf3d53e0b9eb762a13aac0b6fbd97d027d85bc0ea09d46b8088de2e9be"
+    },
+    {
+      "name": "AIHear-2.1.2-linux-x64.AppImage.manifest.json",
+      "bytes": 16958,
+      "sha256": "981a0b06707a250db367a1289a5ca3deead21e528403905e6677d94ae0795325"
+    },
+    {
+      "name": "AIHear-2.1.2-linux-x64.deb",
+      "bytes": 1702101372,
+      "sha256": "73c77fc274f73f2af487beb4a978e3294f7aeaa4195592ee36c203b8785bf593"
+    },
+    {
+      "name": "AIHear-2.1.2-linux-x64.deb.manifest.json",
+      "bytes": 16953,
+      "sha256": "34986d92012f34973db6afa6e0e91b670878bed5d67a1ff3413e0823636a1631"
+    },
+    {
+      "name": "latest-linux.yml",
+      "bytes": 544,
+      "sha256": "097a94841d581b00f13de9750a8abcdac69112b13e4c862240638138330af112"
+    },
+    {
+      "name": "latest-mac.yml",
+      "bytes": 378,
+      "sha256": "9f4d77139414910ac8964f8777d5d7a36e51fd002819bfc5d5916360f4cc25b3"
+    },
+    {
+      "name": "latest.yml",
+      "bytes": 354,
+      "sha256": "f0299a976d3af239d4cf801ed0937207c902e324d37147f77dc244bddda7da43"
+    }
+  ]
+}
