@@ -18,9 +18,8 @@ jobs:
         run: python3 ci/transfer-linux-212-draft.py --check
       - uses: actions/download-artifact@v4
         with:
-          artifact-ids: 16780983370
+          name: hear-direct-linux-x64-49314986484-1
           path: candidate
-          merge-multiple: true
           run-id: 49314986484
           github-token: ${{ github.token }}
       - name: Transfer exact files only into the existing draft
