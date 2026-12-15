@@ -3,6 +3,15 @@ title: What's new
 description: Latest AI Hear improvements and release history.
 ---
 
+## 2.1.2 — Linux
+
+- Detect microphone failures before starting live captions and show an actionable error instead of starting a silent session.
+- For system audio only, turn Microphone off explicitly; input choices are never changed silently.
+- Retry live captions and global-shortcut dictation after a microphone becomes available.
+- Preserve existing model files, recordings and audio preferences during an upgrade.
+
+Linux packages are being rolled out. Windows remains at 2.1.1 and macOS at 2.1.0.
+
 ## 2.1.1 — Windows
 
 - Fix the terminal window that could appear when starting live captions with Whisper, SenseVoice or Qwen3-ASR.
