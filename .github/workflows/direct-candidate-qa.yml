@@ -12,6 +12,7 @@ run-name: QA ${{ inputs.suite }} ${{ inputs.source_sha }} candidate ${{ inputs.c
           - appimage
           - model-lifecycle-windows
           - model-lifecycle-linux
+          - native-exports-windows
       candidate_run:
         required: true
         type: string
@@ -91,5 +92,17 @@ jobs:
       candidate_workflow: ${{ inputs.candidate_workflow }}
       candidate_version: ${{ inputs.candidate_version }}
       target: linux
+    secrets:
+      HEAR_LOG_PUBLIC_KEY: ${{ secrets.HEAR_LOG_PUBLIC_KEY }}
+  native-exports-windows:
+    if: inputs.suite == 'native-exports-windows'
+    uses: ./.github/workflows/direct-native-exports-qa.yml
+    with:
+      candidate_run: ${{ inputs.candidate_run }}
+      candidate_attempt: ${{ inputs.candidate_attempt }}
+      source_sha: ${{ inputs.source_sha }}
+      candidate_workflow: ${{ inputs.candidate_workflow }}
+      candidate_version: ${{ inputs.candidate_version }}
+      target: windows
     secrets:
       HEAR_LOG_PUBLIC_KEY: ${{ secrets.HEAR_LOG_PUBLIC_KEY }}
