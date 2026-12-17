@@ -162,6 +162,7 @@ jobs:
           path: |
             qa-results/report.json
             qa-results/*.png
+            qa-results/native-save-*.json
 
             qa-results/exports/*
           retention-days: 14
