@@ -108,8 +108,32 @@ jobs:
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-pkgconf
             mingw-w64-ucrt-x86_64-zlib
-      - name: Windows LGPL decoder
+      - name: Identify ffmpeg cache from component and toolchain inputs
+        id: cache-ffmpeg-key
         if: runner.os == 'Windows'
+        shell: msys2 {0}
+        env:
+          HEAR_BUILD_CACHE_KEY: ${{ secrets.HEAR_BUILD_CACHE_KEY }}
+        run: node ci/private-step.mjs cache-key core node "$GITHUB_WORKSPACE/ci/component-cache.mjs" key ffmpeg
+      - name: Restore encrypted ffmpeg cache
+        id: cache-ffmpeg-download
+        if: runner.os == 'Windows' && steps.cache-ffmpeg-key.outputs.enabled == 'true'
+        continue-on-error: true
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ${{ runner.temp }}/hear-component-cache/ffmpeg/payload.enc
+            ${{ runner.temp }}/hear-component-cache/ffmpeg/envelope.json
+          key: ${{ steps.cache-ffmpeg-key.outputs.key }}
+      - name: Authenticate and verify ffmpeg cache
+        id: cache-ffmpeg-restore
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        env:
+          HEAR_BUILD_CACHE_KEY: ${{ secrets.HEAR_BUILD_CACHE_KEY }}
+        run: node ci/private-step.mjs cache-restore core node "$GITHUB_WORKSPACE/ci/component-cache.mjs" restore ffmpeg
+      - name: Windows LGPL decoder
+        if: runner.os == 'Windows' && steps.cache-ffmpeg-restore.outputs.hit != 'true'
         shell: msys2 {0}
         run: node ci/private-step.mjs ffmpeg-build app/apps/desktop bash scripts/build-ffmpeg-lgpl.sh
       - name: Include the actual zlib import and probe outside the compiler PATH
@@ -118,6 +142,22 @@ jobs:
         run: |
           cp "$MINGW_PREFIX/bin/libz-1.dll" core/apps/hear/apps/desktop/.cache/ffmpeg-lgpl/dist/bin/
           node ci/private-step.mjs ffmpeg-runtime app/apps/desktop node "$GITHUB_WORKSPACE/ci/verify-windows-decoder.mjs"
+      - name: Verify and encrypt reusable ffmpeg outputs
+        id: cache-ffmpeg-save
+        if: runner.os == 'Windows' && steps.cache-ffmpeg-key.outputs.enabled == 'true' && steps.cache-ffmpeg-download.outputs.cache-hit != 'true'
+        shell: msys2 {0}
+        env:
+          HEAR_BUILD_CACHE_KEY: ${{ secrets.HEAR_BUILD_CACHE_KEY }}
+        run: node ci/private-step.mjs cache-save core node "$GITHUB_WORKSPACE/ci/component-cache.mjs" save ffmpeg
+      - name: Retain encrypted ffmpeg cache
+        if: steps.cache-ffmpeg-save.outputs.saved == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ${{ runner.temp }}/hear-component-cache/ffmpeg/payload.enc
+            ${{ runner.temp }}/hear-component-cache/ffmpeg/envelope.json
+          key: ${{ steps.cache-ffmpeg-key.outputs.key }}
       - name: Install hash-pinned portable CUDA compiler and redistribution inputs
         run: node ci/private-step.mjs cuda-toolkit core python scripts/setup-cuda-toolkit.py --destination "$RUNNER_TEMP/hear-cuda-toolkit" --cache "$RUNNER_TEMP/hear-cuda-downloads"
       - name: Prepare app-local Microsoft runtime dependencies
@@ -135,14 +175,159 @@ jobs:
           'rustc --edition 2021 --test crates/asr-command/src/stdio_process.rs
           -o "$RUNNER_TEMP/hear-stdio-console-tests.exe" &&
           "$RUNNER_TEMP/hear-stdio-console-tests.exe" windows_stdio_daemon_has_no_console --nocapture'
+      - name: Identify cargo cache from component and toolchain inputs
+        id: cache-cargo-key
+        env:
+          HEAR_BUILD_CACHE_KEY: ${{ secrets.HEAR_BUILD_CACHE_KEY }}
+        run: node ci/private-step.mjs cache-key core node "$GITHUB_WORKSPACE/ci/component-cache.mjs" key cargo
+      - name: Restore encrypted cargo cache
+        id: cache-cargo-download
+        if: steps.cache-cargo-key.outputs.enabled == 'true'
+        continue-on-error: true
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ${{ runner.temp }}/hear-component-cache/cargo/payload.enc
+            ${{ runner.temp }}/hear-component-cache/cargo/envelope.json
+          key: ${{ steps.cache-cargo-key.outputs.key }}
+          restore-keys: ${{ steps.cache-cargo-key.outputs.prefix }}
+      - name: Authenticate and verify cargo cache
+        id: cache-cargo-restore
+        env:
+          HEAR_BUILD_CACHE_KEY: ${{ secrets.HEAR_BUILD_CACHE_KEY }}
+        run: node ci/private-step.mjs cache-restore core node "$GITHUB_WORKSPACE/ci/component-cache.mjs" restore cargo
       - run: node ci/private-step.mjs core-build app bash scripts/ci-core.sh
-      - run: node ci/private-step.mjs asr-build app/apps/desktop bash scripts/build-myserver.sh
+      - name: Verify and encrypt reusable cargo outputs
+        id: cache-cargo-save
+        if: steps.cache-cargo-key.outputs.enabled == 'true' && steps.cache-cargo-download.outputs.cache-hit != 'true'
+        env:
+          HEAR_BUILD_CACHE_KEY: ${{ secrets.HEAR_BUILD_CACHE_KEY }}
+        run: node ci/private-step.mjs cache-save core node "$GITHUB_WORKSPACE/ci/component-cache.mjs" save cargo
+      - name: Retain encrypted cargo cache
+        if: steps.cache-cargo-save.outputs.saved == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ${{ runner.temp }}/hear-component-cache/cargo/payload.enc
+            ${{ runner.temp }}/hear-component-cache/cargo/envelope.json
+          key: ${{ steps.cache-cargo-key.outputs.key }}
+      - name: Identify myserver cache from component and toolchain inputs
+        id: cache-myserver-key
+        env:
+          HEAR_BUILD_CACHE_KEY: ${{ secrets.HEAR_BUILD_CACHE_KEY }}
+        run: node ci/private-step.mjs cache-key core node "$GITHUB_WORKSPACE/ci/component-cache.mjs" key myserver
+      - name: Restore encrypted myserver cache
+        id: cache-myserver-download
+        if: steps.cache-myserver-key.outputs.enabled == 'true'
+        continue-on-error: true
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ${{ runner.temp }}/hear-component-cache/myserver/payload.enc
+            ${{ runner.temp }}/hear-component-cache/myserver/envelope.json
+          key: ${{ steps.cache-myserver-key.outputs.key }}
+      - name: Authenticate and verify myserver cache
+        id: cache-myserver-restore
+        env:
+          HEAR_BUILD_CACHE_KEY: ${{ secrets.HEAR_BUILD_CACHE_KEY }}
+        run: node ci/private-step.mjs cache-restore core node "$GITHUB_WORKSPACE/ci/component-cache.mjs" restore myserver
+      - if: steps.cache-myserver-restore.outputs.hit != 'true'
+        run: node ci/private-step.mjs asr-build app/apps/desktop bash scripts/build-myserver.sh
+      - name: Verify and encrypt reusable myserver outputs
+        id: cache-myserver-save
+        if: steps.cache-myserver-key.outputs.enabled == 'true' && steps.cache-myserver-download.outputs.cache-hit != 'true'
+        env:
+          HEAR_BUILD_CACHE_KEY: ${{ secrets.HEAR_BUILD_CACHE_KEY }}
+        run: node ci/private-step.mjs cache-save core node "$GITHUB_WORKSPACE/ci/component-cache.mjs" save myserver
+      - name: Retain encrypted myserver cache
+        if: steps.cache-myserver-save.outputs.saved == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ${{ runner.temp }}/hear-component-cache/myserver/payload.enc
+            ${{ runner.temp }}/hear-component-cache/myserver/envelope.json
+          key: ${{ steps.cache-myserver-key.outputs.key }}
+      - name: Identify qwen cache from component and toolchain inputs
+        id: cache-qwen-key
+        env:
+          HEAR_BUILD_CACHE_KEY: ${{ secrets.HEAR_BUILD_CACHE_KEY }}
+        run: node ci/private-step.mjs cache-key core node "$GITHUB_WORKSPACE/ci/component-cache.mjs" key qwen
+      - name: Restore encrypted qwen cache
+        id: cache-qwen-download
+        if: steps.cache-qwen-key.outputs.enabled == 'true'
+        continue-on-error: true
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ${{ runner.temp }}/hear-component-cache/qwen/payload.enc
+            ${{ runner.temp }}/hear-component-cache/qwen/envelope.json
+          key: ${{ steps.cache-qwen-key.outputs.key }}
+      - name: Authenticate and verify qwen cache
+        id: cache-qwen-restore
+        env:
+          HEAR_BUILD_CACHE_KEY: ${{ secrets.HEAR_BUILD_CACHE_KEY }}
+        run: node ci/private-step.mjs cache-restore core node "$GITHUB_WORKSPACE/ci/component-cache.mjs" restore qwen
       - name: Build locked Qwen runtime
+        if: steps.cache-qwen-restore.outputs.hit != 'true'
         run: |
           node ci/private-step.mjs qwen-build core node scripts/build-reader-llama.mjs --backend cuda
-      - name: Linux LGPL decoder
+      - name: Verify and encrypt reusable qwen outputs
+        id: cache-qwen-save
+        if: steps.cache-qwen-key.outputs.enabled == 'true' && steps.cache-qwen-download.outputs.cache-hit != 'true'
+        env:
+          HEAR_BUILD_CACHE_KEY: ${{ secrets.HEAR_BUILD_CACHE_KEY }}
+        run: node ci/private-step.mjs cache-save core node "$GITHUB_WORKSPACE/ci/component-cache.mjs" save qwen
+      - name: Retain encrypted qwen cache
+        if: steps.cache-qwen-save.outputs.saved == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ${{ runner.temp }}/hear-component-cache/qwen/payload.enc
+            ${{ runner.temp }}/hear-component-cache/qwen/envelope.json
+          key: ${{ steps.cache-qwen-key.outputs.key }}
+      - name: Identify ffmpeg cache from component and toolchain inputs
+        id: cache-linux-ffmpeg-key
         if: runner.os == 'Linux'
+        env:
+          HEAR_BUILD_CACHE_KEY: ${{ secrets.HEAR_BUILD_CACHE_KEY }}
+        run: node ci/private-step.mjs cache-key core node "$GITHUB_WORKSPACE/ci/component-cache.mjs" key ffmpeg
+      - name: Restore encrypted ffmpeg cache
+        id: cache-linux-ffmpeg-download
+        if: runner.os == 'Linux' && steps.cache-linux-ffmpeg-key.outputs.enabled == 'true'
+        continue-on-error: true
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ${{ runner.temp }}/hear-component-cache/ffmpeg/payload.enc
+            ${{ runner.temp }}/hear-component-cache/ffmpeg/envelope.json
+          key: ${{ steps.cache-linux-ffmpeg-key.outputs.key }}
+      - name: Authenticate and verify ffmpeg cache
+        id: cache-linux-ffmpeg-restore
+        if: runner.os == 'Linux'
+        env:
+          HEAR_BUILD_CACHE_KEY: ${{ secrets.HEAR_BUILD_CACHE_KEY }}
+        run: node ci/private-step.mjs cache-restore core node "$GITHUB_WORKSPACE/ci/component-cache.mjs" restore ffmpeg
+      - name: Linux LGPL decoder
+        if: runner.os == 'Linux' && steps.cache-linux-ffmpeg-restore.outputs.hit != 'true'
         run: node ci/private-step.mjs ffmpeg-build app/apps/desktop bash scripts/build-ffmpeg-lgpl.sh
+      - name: Verify and encrypt reusable ffmpeg outputs
+        id: cache-linux-ffmpeg-save
+        if: runner.os == 'Linux' && steps.cache-linux-ffmpeg-key.outputs.enabled == 'true' && steps.cache-linux-ffmpeg-download.outputs.cache-hit != 'true'
+        env:
+          HEAR_BUILD_CACHE_KEY: ${{ secrets.HEAR_BUILD_CACHE_KEY }}
+        run: node ci/private-step.mjs cache-save core node "$GITHUB_WORKSPACE/ci/component-cache.mjs" save ffmpeg
+      - name: Retain encrypted ffmpeg cache
+        if: steps.cache-linux-ffmpeg-save.outputs.saved == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ${{ runner.temp }}/hear-component-cache/ffmpeg/payload.enc
+            ${{ runner.temp }}/hear-component-cache/ffmpeg/envelope.json
+          key: ${{ steps.cache-linux-ffmpeg-key.outputs.key }}
       - name: Build official product installers without publishing
         run: node ci/private-step.mjs package app pnpm --filter @hear2/desktop release:direct
       - name: Collect explicit installers and source-bound manifests
