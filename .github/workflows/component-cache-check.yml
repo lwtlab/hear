@@ -17,7 +17,7 @@ jobs:
       run:
         shell: bash
     env:
-      HEAR_CORE_DIR: ${{ runner.temp }}/hear-cache-probe-core
+      HEAR_CORE_DIR: ${{ github.workspace }}/.hear-cache-probe-core
       HEAR_CACHE_PROBE: '1'
     steps:
       - uses: actions/checkout@v4
@@ -71,7 +71,7 @@ jobs:
       run:
         shell: bash
     env:
-      HEAR_CORE_DIR: ${{ runner.temp }}/hear-cache-probe-core
+      HEAR_CORE_DIR: ${{ github.workspace }}/.hear-cache-probe-core
       HEAR_CACHE_PROBE: '1'
     steps:
       - uses: actions/checkout@v4
