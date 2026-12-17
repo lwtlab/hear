@@ -30,3 +30,17 @@ on separate Linux and Windows runners, plus corruption/source/toolchain rejectio
 tests. Its tiny public fixture verifies transport, not an ASR engine or GPU.
 Actual production cache hit rates and saved build time must be measured after a
 successful cached production build; the first build populates these caches.
+
+Use the stable `ci/hear-direct` workflow ref for subsequent direct releases.
+GitHub caches are scoped to workflow branches; a new per-version branch cannot
+reuse another non-default branch's cache. Keep the private source input pinned
+to its complete commit SHA and record the exact public workflow commit:
+
+```sh
+gh workflow run direct-release-candidates.yml --repo lwtlab/hear \
+  --ref ci/hear-direct -f source_ref=<complete-private-source-sha> -f target=all
+```
+
+Adopting this workflow does not change already running builds or their recorded
+workflow/source identities. A delivery-only gitlink update does not change the
+compiled candidate's original source SHA or permit skipping its release gates.
