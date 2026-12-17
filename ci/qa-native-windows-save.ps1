@@ -7,6 +7,7 @@ if(-not $owner -or $owner.ExecutablePath -ine $Executable -or -not $owner.Comman
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 Add-Type -AssemblyName System.Drawing
+Add-Type -AssemblyName System.Windows.Forms
 Add-Type -TypeDefinition @'
 using System;using System.Text;using System.Runtime.InteropServices;
 public static class HearNativeExportWindow {
@@ -17,7 +18,8 @@ public static class HearNativeExportWindow {
  [DllImport("user32.dll")]public static extern bool IsWindowVisible(IntPtr window);
  [DllImport("user32.dll")]public static extern bool IsChild(IntPtr parent,IntPtr child);
  [DllImport("user32.dll")]public static extern int GetDlgCtrlID(IntPtr window);
- [DllImport("user32.dll",CharSet=CharSet.Unicode,EntryPoint="SendMessageTimeoutW")]public static extern IntPtr SendText(IntPtr window,uint message,IntPtr wParam,string text,uint flags,uint timeout,out IntPtr result);
+ [StructLayout(LayoutKind.Sequential)]public struct GuiThreadInfo{public uint cbSize,flags;public IntPtr active,focus,capture,menuOwner,moveSize,caret;public int left,top,right,bottom;}
+ [DllImport("user32.dll")]public static extern bool GetGUIThreadInfo(uint thread,out GuiThreadInfo info);
  [DllImport("user32.dll",CharSet=CharSet.Unicode,EntryPoint="SendMessageTimeoutW")]public static extern IntPtr ReadText(IntPtr window,uint message,IntPtr wParam,StringBuilder text,uint flags,uint timeout,out IntPtr result);
  [DllImport("user32.dll",SetLastError=true)]public static extern bool PostMessage(IntPtr window,uint message,IntPtr wParam,IntPtr lParam);
  [DllImport("user32.dll")]public static extern bool SetForegroundWindow(IntPtr window);
@@ -87,9 +89,20 @@ function Assert-OwnedControl([System.Windows.Automation.AutomationElement]$eleme
 }
 $editHandle=Assert-OwnedControl $filename[0] 'Edit' 1001
 $saveHandle=Assert-OwnedControl $save[0] 'Button' 1
+# WM_SETTEXT changes the visible text but IFileDialog can retain its cached
+# original filename. Send actual keystrokes only after proving focus belongs to
+# this exact owned Edit HWND; then Tab commits the shell provider's edit binding.
+$filename[0].SetFocus()
+Start-Sleep -Milliseconds 100
+$focusInfo=New-Object HearNativeExportWindow+GuiThreadInfo
+$focusInfo.cbSize=[Runtime.InteropServices.Marshal]::SizeOf([type][HearNativeExportWindow+GuiThreadInfo])
+if(-not [HearNativeExportWindow]::GetGUIThreadInfo(0,[ref]$focusInfo) -or $focusInfo.focus -ne $editHandle -or [HearNativeExportWindow]::GetForegroundWindow() -ne $handle){throw 'Exact owned filename edit does not have keyboard focus; no input sent'}
+if($Destination -match '[+^%~(){}\[\]]'){throw 'Destination contains unescaped SendKeys syntax; no input sent'}
+[System.Windows.Forms.SendKeys]::SendWait('^a')
+[System.Windows.Forms.SendKeys]::SendWait($Destination)
+[System.Windows.Forms.SendKeys]::SendWait('{TAB}')
 [IntPtr]$messageResult=[IntPtr]::Zero
-if([HearNativeExportWindow]::SendText($editHandle,0x000C,[IntPtr]::Zero,$Destination,2,5000,[ref]$messageResult) -eq [IntPtr]::Zero -or $messageResult.ToInt64() -ne 1){throw 'Native WM_SETTEXT failed'}
 $readBack=New-Object System.Text.StringBuilder 32768
-if([HearNativeExportWindow]::ReadText($editHandle,0x000D,[IntPtr]32768,$readBack,2,5000,[ref]$messageResult) -eq [IntPtr]::Zero -or $readBack.ToString() -cne $Destination){throw 'Native filename readback mismatch'}
+if([HearNativeExportWindow]::ReadText($editHandle,0x000D,[IntPtr]32768,$readBack,2,5000,[ref]$messageResult) -eq [IntPtr]::Zero -or $readBack.ToString() -cne $Destination){throw 'Native typed filename readback mismatch'}
 if(-not [HearNativeExportWindow]::PostMessage($saveHandle,0x00F5,[IntPtr]::Zero,[IntPtr]::Zero)){throw 'Native Save BM_CLICK failed'}
-@{status='PASS_NATIVE_FILENAME_AND_SAVE_CLICK';pid=$AppPid;dialogHandle=$handle.ToInt64();dialogName=$dialogName;filenameControl=$fields;editHandle=$editHandle.ToInt64();saveHandle=$saveHandle.ToInt64();destination=$Destination;filenameReadbackMatched=$true;screenshot=$Screenshot;interaction='Exact owned Win32 Edit1001 WM_SETTEXT/readback and Button1 BM_CLICK; actual IFileDialog Save, no dialog bypass or clipboard'}|ConvertTo-Json -Compress -Depth 7
+@{status='PASS_NATIVE_FILENAME_AND_SAVE_CLICK';pid=$AppPid;dialogHandle=$handle.ToInt64();dialogName=$dialogName;filenameControl=$fields;editHandle=$editHandle.ToInt64();saveHandle=$saveHandle.ToInt64();destination=$Destination;filenameReadbackMatched=$true;screenshot=$Screenshot;interaction='Verified foreground/focus on exact owned Edit1001, real Ctrl+A/type/Tab keystrokes, WM_GETTEXT readback and Button1 BM_CLICK; actual IFileDialog Save, no dialog bypass or clipboard'}|ConvertTo-Json -Compress -Depth 7
