@@ -1,0 +1,102 @@
+name: Hear encrypted component cache check
+on:
+  push:
+    branches: [ci/hear-component-cache]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cold:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      HEAR_CORE_DIR: ${{ github.workspace }}/.hear-cache-probe-core
+      HEAR_CACHE_PROBE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.0
+      - name: Test identity, authentication, rejection and Cargo semantics
+        run: node --test ci/component-cache.test.mjs ci/component-cache-workflow.test.mjs
+      - name: Create independent synthetic probe inputs
+        run: node --input-type=module -e 'import{mkdir,writeFile}from"node:fs/promises";import{join}from"node:path";const p=process.env.HEAR_CORE_DIR;await mkdir(p,{recursive:true});await writeFile(join(p,"probe-input.json"),JSON.stringify({run:process.env.GITHUB_RUN_ID,attempt:process.env.GITHUB_RUN_ATTEMPT}));'
+      - id: key
+        env:
+          HEAR_BUILD_CACHE_KEY: ${{ secrets.HEAR_BUILD_CACHE_KEY }}
+        run: node ci/component-cache.mjs key probe
+      - name: Require configured encryption before live cache testing
+        run: test '${{ steps.key.outputs.enabled }}' = true
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ${{ runner.temp }}/hear-component-cache/probe/payload.enc
+            ${{ runner.temp }}/hear-component-cache/probe/envelope.json
+          key: ${{ steps.key.outputs.key }}
+      - id: restore
+        env:
+          HEAR_BUILD_CACHE_KEY: ${{ secrets.HEAR_BUILD_CACHE_KEY }}
+        run: node ci/component-cache.mjs restore probe
+      - name: Assert cold miss, then produce the owned public fixture
+        run: |
+          test '${{ steps.restore.outputs.hit }}' = false
+          node --input-type=module -e 'import{mkdir,writeFile}from"node:fs/promises";import{join}from"node:path";const p=join(process.env.HEAR_CORE_DIR,"probe-dist");await mkdir(p);await writeFile(join(p,"runtime.txt"),"owned cache smoke fixture\n");'
+      - id: save
+        env:
+          HEAR_BUILD_CACHE_KEY: ${{ secrets.HEAR_BUILD_CACHE_KEY }}
+        run: node ci/component-cache.mjs save probe
+      - name: Save authenticated ciphertext only
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ${{ runner.temp }}/hear-component-cache/probe/payload.enc
+            ${{ runner.temp }}/hear-component-cache/probe/envelope.json
+          key: ${{ steps.key.outputs.key }}
+  warm:
+    needs: cold
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      HEAR_CORE_DIR: ${{ github.workspace }}/.hear-cache-probe-core
+      HEAR_CACHE_PROBE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.0
+      - name: Create matching inputs without any runtime output
+        run: node --input-type=module -e 'import{mkdir,writeFile,access}from"node:fs/promises";import{join}from"node:path";const p=process.env.HEAR_CORE_DIR;await mkdir(p,{recursive:true});await writeFile(join(p,"probe-input.json"),JSON.stringify({run:process.env.GITHUB_RUN_ID,attempt:process.env.GITHUB_RUN_ATTEMPT}));try{await access(join(p,"probe-dist"));throw Error("unexpected preexisting runtime");}catch(e){if(e.code!=="ENOENT")throw e;}'
+      - id: key
+        env:
+          HEAR_BUILD_CACHE_KEY: ${{ secrets.HEAR_BUILD_CACHE_KEY }}
+        run: node ci/component-cache.mjs key probe
+      - id: download
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ${{ runner.temp }}/hear-component-cache/probe/payload.enc
+            ${{ runner.temp }}/hear-component-cache/probe/envelope.json
+          key: ${{ steps.key.outputs.key }}
+      - id: restore
+        env:
+          HEAR_BUILD_CACHE_KEY: ${{ secrets.HEAR_BUILD_CACHE_KEY }}
+        run: node ci/component-cache.mjs restore probe
+      - name: Require exact cross-runner cache and authenticated payload hits
+        run: |
+          test '${{ steps.download.outputs.cache-hit }}' = true
+          test '${{ steps.restore.outputs.hit }}' = true
+          node --input-type=module -e 'import{readFile}from"node:fs/promises";import{join}from"node:path";import assert from"node:assert/strict";assert.equal(await readFile(join(process.env.HEAR_CORE_DIR,"probe-dist/runtime.txt"),"utf8"),"owned cache smoke fixture\n");'
