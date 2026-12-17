@@ -1,6 +1,6 @@
 // Cache is a build input, never an installation/ASR acceptance receipt.
 import { createHash, createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
-import { createReadStream, createWriteStream } from 'node:fs';
+import { createReadStream, createWriteStream, appendFileSync } from 'node:fs';
 import { appendFile, copyFile, lstat, mkdir, readFile, readdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { pipeline } from 'node:stream/promises';
@@ -18,7 +18,10 @@ const safeName = name => typeof name === 'string' && name.length > 0 && !name.in
 function run(command, args, options = {}) {
   const env = { ...(options.env ?? process.env) }; delete env.HEAR_BUILD_CACHE_KEY;
   const r = spawnSync(command, args, { encoding: 'utf8', ...options, env });
-  if (r.error || r.status !== 0) throw new Error(`${basename(command)} failed (${r.status ?? 'spawn'}); details belong in encrypted diagnostics`);
+  if (r.error || r.status !== 0) {
+    if (process.env.RUNNER_TEMP) appendFileSync(join(process.env.RUNNER_TEMP, 'hear-private.log'), `\n--- component-cache ${basename(command)} ---\n${r.stdout ?? ''}${r.stderr ?? ''}\n`, { mode: 0o600 });
+    throw new Error(`${basename(command)} failed (${r.status ?? 'spawn'}); details belong in encrypted diagnostics`);
+  }
   return r.stdout.trim();
 }
 async function exists(path) { try { await stat(path); return true; } catch (e) { if (e.code === 'ENOENT') return false; throw e; } }
@@ -190,7 +193,10 @@ export async function pack(plan, directory, value, { env = process.env } = {}) {
     }
     if (!manifest.files.length) throw new Error('Empty cache payload');
     await writeFile(join(work, 'manifest.json'), JSON.stringify(manifest));
-    const archive = join(directory, 'plain.tar.gz'); run('tar', ['-czf', archive, '-C', work, '.']);
+    const archive = join(directory, 'plain.tar.gz');
+    // GNU tar interprets C:\\... archive arguments as remote host syntax.
+    // Relative archive/member roots work with GNU tar and native BSD tar.
+    run('tar', ['-czf', 'plain.tar.gz', '-C', 'packing', '.'], { cwd: directory });
     const nonce = randomBytes(12), cipher = createCipheriv('aes-256-gcm', secret(value), nonce);
     cipher.setAAD(Buffer.from(`hear-component-cache:${schema}`));
     await pipeline(createReadStream(archive), cipher, createWriteStream(join(directory, 'payload.enc'), { mode: 0o600 }));
@@ -209,9 +215,9 @@ export async function restore(plan, directory, value, { env = process.env } = {}
     decipher.setAAD(Buffer.from(`hear-component-cache:${schema}`)); decipher.setAuthTag(Buffer.from(envelope.tag, 'base64'));
     await pipeline(createReadStream(join(directory, 'payload.enc')), decipher, createWriteStream(archive, { mode: 0o600 }));
     // Authentication completes before listing, extraction, validation or execution.
-    const members = run('tar', ['-tzf', archive]).split('\n').filter(n => n && n !== './');
+    const members = run('tar', ['-tzf', 'plain.tar.gz'], { cwd: directory }).split('\n').filter(n => n && n !== './');
     for (let member of members) { member = member.replace(/^\.\//, '').replace(/\/$/, ''); if (!safeName(member) || (member !== 'manifest.json' && member !== 'files' && !member.startsWith('files/'))) throw new Error('Unsafe cache archive member'); }
-    run('tar', ['-xzf', archive, '-C', work]);
+    run('tar', ['-xzf', 'plain.tar.gz', '-C', 'restoring'], { cwd: directory });
     const manifest = JSON.parse(await readFile(join(work, 'manifest.json')));
     if (manifest.schema !== schema || manifest.component !== plan.component || (manifest.key !== plan.key && !(plan.component === 'cargo' && manifest.prefix === plan.prefix))) throw new Error('Cache input identity mismatch');
     if (!Array.isArray(manifest.files) || !manifest.files.length) throw new Error('Empty cache manifest');
