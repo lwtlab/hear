@@ -1,0 +1,130 @@
+name: Linux direct candidate upgrade QA
+'on':
+  workflow_dispatch:
+    inputs:
+      candidate_run:
+        required: true
+        type: string
+      candidate_attempt:
+        required: true
+        default: '1'
+        type: string
+      source_sha:
+        required: true
+        type: string
+      candidate_workflow:
+        required: true
+        type: string
+      candidate_version:
+        required: true
+        default: 2.1.3
+        type: string
+  workflow_call:
+    inputs:
+      candidate_run:
+        required: true
+        type: string
+      candidate_attempt:
+        required: true
+        default: '1'
+        type: string
+      source_sha:
+        required: true
+        type: string
+      candidate_workflow:
+        required: true
+        type: string
+      candidate_version:
+        required: true
+        default: 2.1.3
+        type: string
+    secrets:
+      HEAR_LOG_PUBLIC_KEY:
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    env:
+      CANDIDATE_RUN: ${{ inputs.candidate_run }}
+      CANDIDATE_ATTEMPT: ${{ inputs.candidate_attempt }}
+      SOURCE_SHA: ${{ inputs.source_sha }}
+      CANDIDATE_WORKFLOW: ${{ inputs.candidate_workflow }}
+      CANDIDATE_VERSION: ${{ inputs.candidate_version }}
+      HEAR_LOG_PUBLIC_KEY: ${{ secrets.HEAR_LOG_PUBLIC_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.0
+      - name: Verify exact successful upstream candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node ci/qa-direct-preflight.mjs
+      - uses: actions/download-artifact@v4
+        with:
+          name: hear-direct-linux-x64-${{ inputs.candidate_run }}-${{ inputs.candidate_attempt }}
+          path: candidate
+          run-id: ${{ inputs.candidate_run }}
+          github-token: ${{ github.token }}
+      - name: Verify all new installer bytes before execution
+        run: node ci/qa-direct-preflight.mjs --assets
+      - run: npm install --prefix qa-deps --ignore-scripts --no-audit --no-fund playwright-core@1.61.1
+      - name: Prepare native GUI and exact published baseline
+        run: |
+          sudo apt-get -o Acquire::Retries=2 update -qq
+          sudo apt-get install -y --no-install-recommends xvfb x11-utils scrot python3-gi gir1.2-gtk-3.0 gir1.2-atspi-2.0 at-spi2-core libxtst6 dbus-x11 fonts-noto-cjk pulseaudio-utils libpulse0
+          mkdir baseline
+          curl --fail --location --silent --show-error --retry 2 --max-time 600 -o baseline/AIHear-2.1.2-linux-x64.deb https://github.com/lwtlab/hear/releases/download/v2.1.2/AIHear-2.1.2-linux-x64.deb
+          curl --fail --location --silent --show-error --retry 2 --max-time 60 -o baseline/AIHear-2.1.2-linux-x64.deb.manifest.json https://github.com/lwtlab/hear/releases/download/v2.1.2/AIHear-2.1.2-linux-x64.deb.manifest.json
+          echo '73c77fc274f73f2af487beb4a978e3294f7aeaa4195592ee36c203b8785bf593  baseline/AIHear-2.1.2-linux-x64.deb' | sha256sum --check --status
+          echo '34986d92012f34973db6afa6e0e91b670878bed5d67a1ff3413e0823636a1631  baseline/AIHear-2.1.2-linux-x64.deb.manifest.json' | sha256sum --check --status
+      - name: Install exact old 2.1.2 DEB on the fresh runner
+        run: sudo apt-get install -y --no-install-recommends ./baseline/AIHear-2.1.2-linux-x64.deb
+      - name: Produce settings, downloaded model and recording with the original old app
+        run: dbus-run-session -- xvfb-run -a node ci/qa-linux-upgrade.mjs before >> "$RUNNER_TEMP/hear-private.log" 2>&1
+      - name: Upgrade the installed package to the exact candidate
+        run: sudo apt-get install -y --no-install-recommends "./candidate/AIHear-${CANDIDATE_VERSION}-linux-x64.deb"
+      - name: Verify retained data, native model reuse and real GTK export dialogs
+        run: dbus-run-session -- xvfb-run -a node ci/qa-linux-upgrade.mjs after >> "$RUNNER_TEMP/hear-private.log" 2>&1
+      - name: Remove only this disposable runner's QA installation
+        if: always()
+        run: |
+          if dpkg-query -W -f='${Status}' aihear 2>/dev/null | grep -q 'install ok installed'; then
+            sudo apt-get remove -y aihear
+          fi
+          test ! -e /opt/AIHear/aihear
+      - name: Retain only bounded reports and public-sample export evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hear-linux-upgrade-qa-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            qa-upgrade-results/report.json
+            qa-upgrade-results/*.png
+            qa-upgrade-results/exports/*
+            qa-upgrade-results/icons/**
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Seal owned diagnostics
+        if: always()
+        run: |
+          for log in qa-upgrade-results/*-launch.log; do
+            if test -f "$log"; then cat "$log" >> "$RUNNER_TEMP/hear-private.log"; fi
+          done
+          node ci/seal-log.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hear-linux-upgrade-encrypted-${{ github.run_id }}-${{ github.run_attempt }}
+          path: diagnostics/*.enc.json
+          retention-days: 7
+          if-no-files-found: ignore
