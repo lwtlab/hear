@@ -1,3 +1,4 @@
+import {cancelAndRestartRetry} from './qa-model-cancel.mjs';
 import {createRequire} from 'node:module';
 import {stopOwnedChild} from './qa-process.mjs';
 import {spawn,execFileSync} from 'node:child_process';
@@ -59,5 +60,10 @@ try{
  await stop();await start();const reopened=await page.evaluate(id=>window.hearApi.getRecording(id),detail.id);assert(reopened?.segments.length);report.acceptance.restartReopen='PASS';await stop();
  function files(dir){return readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(join(dir,e.name)):e.isFile()?[join(dir,e.name)]:[]);}
  const modelFile=files(join(profile,'models/.versions/tiny')).find(p=>basename(p)===SINGLE_FILE_MODELS.tiny.repoFile);assert(modelFile);let bytes=readFileSync(modelFile);assert.equal(bytes.length,SINGLE_FILE_MODELS.tiny.sizeBytes);assert.equal(createHash('sha256').update(bytes).digest('hex'),SINGLE_FILE_MODELS.tiny.sha256);bytes[100]^=1;writeFileSync(modelFile,bytes);
- await start();await until(async()=>{const m=await tiny();return !m?.verifying&&m&&!m.downloaded;});await download();assert.equal(createHash('sha256').update(readFileSync(modelFile)).digest('hex'),SINGLE_FILE_MODELS.tiny.sha256);const selftest=await page.evaluate(()=>window.hearApi.runModelSelfTest('tiny','en'));assert(selftest.ok);assert.match(selftest.text,/thousands of miles/i);report.acceptance.modelRepair='PASS-owned-tiny-corruption-redownload-selftest';report.modelSha256=SINGLE_FILE_MODELS.tiny.sha256;report.acceptance.exports='NOT_RUN-native-dialog';report.acceptance.upgrade='NOT_RUN';report.acceptance.physicalAudio='NOT_RUN';if(process.platform==='linux')report.acceptance.appImage=process.env.QA_FORMAT==='AppImage'?'PASS-original-wrapper-ordinary-launch-and-file-checks':'NOT_RUN-this-check-installs-deb-only';report.status='PASS-bounded-checks';
+ await start();await until(async()=>{const m=await tiny();return !m?.verifying&&m&&!m.downloaded;});await download();assert.equal(createHash('sha256').update(readFileSync(modelFile)).digest('hex'),SINGLE_FILE_MODELS.tiny.sha256);const selftest=await page.evaluate(()=>window.hearApi.runModelSelfTest('tiny','en'));assert(selftest.ok);assert.match(selftest.text,/thousands of miles/i);report.acceptance.modelRepair='PASS-owned-tiny-corruption-redownload-selftest';report.modelSha256=SINGLE_FILE_MODELS.tiny.sha256;
+ if(process.env.QA_MODEL_LIFECYCLE==='1'){
+  await stop();await start();report.modelCancel=await cancelAndRestartRetry({getPage:()=>page,profile,stop,start});
+  report.acceptance.modelCancel='PASS-production-cancel-cleanup-and-retry-after-restart';
+ }
+ report.acceptance.exports='NOT_RUN-native-dialog';report.acceptance.upgrade='NOT_RUN';report.acceptance.physicalAudio='NOT_RUN';if(process.platform==='linux')report.acceptance.appImage=process.env.QA_FORMAT==='AppImage'?'PASS-original-wrapper-ordinary-launch-and-file-checks':'NOT_RUN-this-check-installs-deb-only';report.status='PASS-bounded-checks';
 }catch(e){report.status='FAIL';report.errorName=e.name;throw e;}finally{try{await stop();report.cleanup=true;}catch(e){report.cleanup=false;report.cleanupError=e.name;}writeFileSync(join(out,'report.json'),JSON.stringify(report,null,2)+'\n',{mode:0o600});}

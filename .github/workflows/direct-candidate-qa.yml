@@ -1,12 +1,17 @@
 name: Exact release candidate additional acceptance
 run-name: QA ${{ inputs.suite }} ${{ inputs.source_sha }} candidate ${{ inputs.candidate_run }}
-on:
+'on':
   workflow_dispatch:
     inputs:
       suite:
         required: true
         type: choice
-        options: [windows-upgrade, linux-upgrade, appimage]
+        options:
+          - windows-upgrade
+          - linux-upgrade
+          - appimage
+          - model-lifecycle-windows
+          - model-lifecycle-linux
       candidate_run:
         required: true
         type: string
@@ -62,5 +67,29 @@ jobs:
       source_sha: ${{ inputs.source_sha }}
       candidate_workflow: ${{ inputs.candidate_workflow }}
       candidate_version: ${{ inputs.candidate_version }}
+    secrets:
+      HEAR_LOG_PUBLIC_KEY: ${{ secrets.HEAR_LOG_PUBLIC_KEY }}
+  model-lifecycle-windows:
+    if: inputs.suite == 'model-lifecycle-windows'
+    uses: ./.github/workflows/direct-model-lifecycle-qa.yml
+    with:
+      candidate_run: ${{ inputs.candidate_run }}
+      candidate_attempt: ${{ inputs.candidate_attempt }}
+      source_sha: ${{ inputs.source_sha }}
+      candidate_workflow: ${{ inputs.candidate_workflow }}
+      candidate_version: ${{ inputs.candidate_version }}
+      target: windows
+    secrets:
+      HEAR_LOG_PUBLIC_KEY: ${{ secrets.HEAR_LOG_PUBLIC_KEY }}
+  model-lifecycle-linux:
+    if: inputs.suite == 'model-lifecycle-linux'
+    uses: ./.github/workflows/direct-model-lifecycle-qa.yml
+    with:
+      candidate_run: ${{ inputs.candidate_run }}
+      candidate_attempt: ${{ inputs.candidate_attempt }}
+      source_sha: ${{ inputs.source_sha }}
+      candidate_workflow: ${{ inputs.candidate_workflow }}
+      candidate_version: ${{ inputs.candidate_version }}
+      target: linux
     secrets:
       HEAR_LOG_PUBLIC_KEY: ${{ secrets.HEAR_LOG_PUBLIC_KEY }}
