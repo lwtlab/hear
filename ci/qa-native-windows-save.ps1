@@ -92,8 +92,8 @@ $saveHandle=Assert-OwnedControl $save[0] 'Button' 1
 # WM_SETTEXT changes the visible text but IFileDialog can retain its cached
 # original filename. Send actual keystrokes only after proving focus belongs to
 # this exact owned Edit HWND; then Tab commits the shell provider's edit binding.
-$filename[0].SetFocus()
-Start-Sleep -Milliseconds 100
+# Do not call UIA SetFocus on a generic Pane. IFileDialog opens with the
+# filename selected; prove its actual Win32 focus before sending any key.
 $focusInfo=New-Object HearNativeExportWindow+GuiThreadInfo
 $focusInfo.cbSize=[Runtime.InteropServices.Marshal]::SizeOf([type][HearNativeExportWindow+GuiThreadInfo])
 if(-not [HearNativeExportWindow]::GetGUIThreadInfo(0,[ref]$focusInfo) -or $focusInfo.focus -ne $editHandle -or [HearNativeExportWindow]::GetForegroundWindow() -ne $handle){throw 'Exact owned filename edit does not have keyboard focus; no input sent'}
