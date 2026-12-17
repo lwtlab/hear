@@ -15,6 +15,11 @@ public static class HearNativeExportWindow {
  [DllImport("user32.dll")]public static extern uint GetWindowThreadProcessId(IntPtr window,out uint process);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)]public static extern int GetClassName(IntPtr window,StringBuilder name,int count);
  [DllImport("user32.dll")]public static extern bool IsWindowVisible(IntPtr window);
+ [DllImport("user32.dll")]public static extern bool IsChild(IntPtr parent,IntPtr child);
+ [DllImport("user32.dll")]public static extern int GetDlgCtrlID(IntPtr window);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode,EntryPoint="SendMessageTimeoutW")]public static extern IntPtr SendText(IntPtr window,uint message,IntPtr wParam,string text,uint flags,uint timeout,out IntPtr result);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode,EntryPoint="SendMessageTimeoutW")]public static extern IntPtr ReadText(IntPtr window,uint message,IntPtr wParam,StringBuilder text,uint flags,uint timeout,out IntPtr result);
+ [DllImport("user32.dll",SetLastError=true)]public static extern bool PostMessage(IntPtr window,uint message,IntPtr wParam,IntPtr lParam);
  [DllImport("user32.dll")]public static extern bool SetForegroundWindow(IntPtr window);
  [DllImport("user32.dll")]public static extern IntPtr GetForegroundWindow();
 }
@@ -40,28 +45,21 @@ $dialogName=$dialog.Current.Name
 [void][HearNativeExportWindow]::SetForegroundWindow($handle)
 Start-Sleep -Milliseconds 200
 if([HearNativeExportWindow]::GetForegroundWindow() -ne $handle){throw 'Owned Save dialog is not foreground; no screenshot captured'}
-# IFileDialog exposes the filename as an Edit or an editable ComboBox depending
-# on its shell provider. Wait for asynchronous initialization, but never choose
-# a search box or arbitrary writable field.
-$fieldDeadline=[DateTime]::UtcNow.AddSeconds(30);$filename=@();$fields=@();$controls=@()
+# Fresh Windows runners may expose native Edit/Button HWNDs as generic UIA
+# Panes. Identify the exact native classes/IDs, never an arbitrary writable Pane.
+$fieldDeadline=[DateTime]::UtcNow.AddSeconds(30);$filename=@();$save=@();$fields=@();$controls=@()
 while([DateTime]::UtcNow -lt $fieldDeadline){
  $elements=$dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition)
- $fields=@();$edits=@();$combos=@();$controls=@()
+ $fields=@();$edits=@();$saves=@();$controls=@()
  foreach($element in $elements){
   $current=$element.Current
-  $item=@{name=$current.Name;automationId=$current.AutomationId;enabled=$current.IsEnabled;controlType=$current.ControlType.ProgrammaticName;className=$current.ClassName}
+  $item=@{name=$current.Name;automationId=$current.AutomationId;enabled=$current.IsEnabled;controlType=$current.ControlType.ProgrammaticName;className=$current.ClassName;nativeHandle=$current.NativeWindowHandle}
   $controls+=$item
-  $kind=$current.ControlType
-  if($kind -ne [System.Windows.Automation.ControlType]::Edit -and $kind -ne [System.Windows.Automation.ControlType]::ComboBox){continue}
-  $fields+=$item
-  if(-not $current.IsEnabled -or ($current.AutomationId -ne '1001' -and $current.Name -notmatch '^File name\s*:?$')){continue}
-  $candidatePattern=$null
-  if(-not $element.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern,[ref]$candidatePattern) -or $candidatePattern.Current.IsReadOnly){continue}
-  if($kind -eq [System.Windows.Automation.ControlType]::Edit){$edits+=,$element}else{$combos+=,$element}
+  if($current.ClassName -eq 'Edit' -and $current.AutomationId -eq '1001'){$fields+=$item;if($current.IsEnabled){$edits+=,$element}}
+  if($current.ClassName -eq 'Button' -and $current.AutomationId -eq '1' -and $current.Name -eq 'Save' -and $current.IsEnabled){$saves+=,$element}
  }
- if($edits.Count -eq 1){$filename=$edits;break}
- if($edits.Count -eq 0 -and $combos.Count -eq 1){$filename=$combos;break}
- if($edits.Count -gt 1 -or $combos.Count -gt 1){throw 'Ambiguous native filename controls'}
+ if($edits.Count -gt 1 -or $saves.Count -gt 1){throw 'Ambiguous native filename or Save controls'}
+ if($edits.Count -eq 1 -and $saves.Count -eq 1){$filename=$edits;$save=$saves;break}
  Start-Sleep -Milliseconds 200
 }
 # Capture only this exact owned foreground dialog, including failed selectors.
@@ -79,11 +77,19 @@ try{
  $bitmap.Save($Screenshot,[System.Drawing.Imaging.ImageFormat]::Png)
 }finally{$graphics.Dispose();$bitmap.Dispose()}
 if($filename.Count -ne 1){throw ('Unique native filename field missing after initialization: '+($fields|ConvertTo-Json -Compress))}
-$pattern=$filename[0].GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
-if($pattern.Current.IsReadOnly){throw 'Native filename field is read only'}
-$pattern.SetValue($Destination)
-$buttons=$dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants,(New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty,[System.Windows.Automation.ControlType]::Button)))
-$save=@($buttons|Where-Object{$_.Current.IsEnabled -and ($_.Current.AutomationId -eq '1' -or $_.Current.Name -eq 'Save')})
 if($save.Count -ne 1){throw 'Unique native Save button missing'}
-$save[0].GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-@{status='PASS_NATIVE_FILENAME_AND_SAVE_INVOKE';pid=$AppPid;dialogHandle=$handle.ToInt64();dialogName=$dialogName;filenameControl=$fields;destination=$Destination;screenshot=$Screenshot;interaction='Real Win32 IFileDialog UIAutomation ValuePattern and Save InvokePattern; no dialog bypass or clipboard'}|ConvertTo-Json -Compress -Depth 7
+function Assert-OwnedControl([System.Windows.Automation.AutomationElement]$element,[string]$expectedClass,[int]$expectedId){
+ $control=[IntPtr]$element.Current.NativeWindowHandle
+ [uint32]$controlPid=0;[void][HearNativeExportWindow]::GetWindowThreadProcessId($control,[ref]$controlPid)
+ $class=New-Object System.Text.StringBuilder 256;[void][HearNativeExportWindow]::GetClassName($control,$class,256)
+ if($control -eq [IntPtr]::Zero -or $controlPid -ne $AppPid -or -not [HearNativeExportWindow]::IsChild($handle,$control) -or $class.ToString() -ne $expectedClass -or [HearNativeExportWindow]::GetDlgCtrlID($control) -ne $expectedId){throw 'Exact owned native control identity mismatch'}
+ return $control
+}
+$editHandle=Assert-OwnedControl $filename[0] 'Edit' 1001
+$saveHandle=Assert-OwnedControl $save[0] 'Button' 1
+[IntPtr]$messageResult=[IntPtr]::Zero
+if([HearNativeExportWindow]::SendText($editHandle,0x000C,[IntPtr]::Zero,$Destination,2,5000,[ref]$messageResult) -eq [IntPtr]::Zero -or $messageResult.ToInt64() -ne 1){throw 'Native WM_SETTEXT failed'}
+$readBack=New-Object System.Text.StringBuilder 32768
+if([HearNativeExportWindow]::ReadText($editHandle,0x000D,[IntPtr]32768,$readBack,2,5000,[ref]$messageResult) -eq [IntPtr]::Zero -or $readBack.ToString() -cne $Destination){throw 'Native filename readback mismatch'}
+if(-not [HearNativeExportWindow]::PostMessage($saveHandle,0x00F5,[IntPtr]::Zero,[IntPtr]::Zero)){throw 'Native Save BM_CLICK failed'}
+@{status='PASS_NATIVE_FILENAME_AND_SAVE_CLICK';pid=$AppPid;dialogHandle=$handle.ToInt64();dialogName=$dialogName;filenameControl=$fields;editHandle=$editHandle.ToInt64();saveHandle=$saveHandle.ToInt64();destination=$Destination;filenameReadbackMatched=$true;screenshot=$Screenshot;interaction='Exact owned Win32 Edit1001 WM_SETTEXT/readback and Button1 BM_CLICK; actual IFileDialog Save, no dialog bypass or clipboard'}|ConvertTo-Json -Compress -Depth 7
