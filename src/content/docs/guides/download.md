@@ -5,13 +5,13 @@ description: AIHear distribution options and release requirements.
 
 ## AIHear direct downloads
 
-Linux 2.1.2 fixes microphone startup error handling and retry. Linux 2.1.0 has been withdrawn, including the old packages mirrored in the 2.1.1 release; existing users should update to 2.1.2. Windows remains at 2.1.1 and macOS at 2.1.0 with unchanged installers. The macOS App Store follows its own Apple review schedule.
+AI Hear 2.1.3 direct downloads are available for macOS, Windows and Linux, with fixes for live audio ordering, stopping and quitting, and Linux application icons. Windows and Linux 2.1.0 packages remain withdrawn; use the current downloads below. The macOS App Store follows its own Apple review schedule.
 
 | Platform | Installer |
 | --- | --- |
-| macOS Apple silicon, macOS 13 or later | 2.1.0 [DMG](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-arm64.dmg) |
-| Windows x64, Windows 10 build 19041 or later | [2.1.1 NSIS installer](https://github.com/lwtlab/hear/releases/download/v2.1.1/AIHear-2.1.1-windows-x64.exe) |
-| Linux x64, Ubuntu 24.04 build baseline | 2.1.2 [deb](https://github.com/lwtlab/hear/releases/download/v2.1.2/AIHear-2.1.2-linux-x64.deb) · [AppImage](https://github.com/lwtlab/hear/releases/download/v2.1.2/AIHear-2.1.2-linux-x64.AppImage) |
+| macOS Apple silicon, macOS 13 or later | 2.1.3 [DMG](https://github.com/lwtlab/hear/releases/download/v2.1.3/AIHear-2.1.3-arm64.dmg) |
+| Windows x64, Windows 10 build 19041 or later | [2.1.3 NSIS installer](https://github.com/lwtlab/hear/releases/download/v2.1.3/AIHear-2.1.3-windows-x64.exe) |
+| Linux x64, Ubuntu 24.04 build baseline | 2.1.3 [deb](https://github.com/lwtlab/hear/releases/download/v2.1.3/AIHear-2.1.3-linux-x64.deb) · [AppImage](https://github.com/lwtlab/hear/releases/download/v2.1.3/AIHear-2.1.3-linux-x64.AppImage) |
 
 Windows and Linux include CUDA acceleration for Whisper, SenseVoice and Qwen3-ASR GGUF. CUDA 12.8.1 runtime libraries are bundled; you do not need to install the CUDA Toolkit. The validated NVIDIA driver baseline is 572.61 or newer on Windows and 570.124.06 or newer on Linux. Pascal GTX 10-series support is retained. Each engine has been checked with real GPU inference and with no CUDA device using CPU fallback.
 

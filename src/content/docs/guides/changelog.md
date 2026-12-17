@@ -3,6 +3,18 @@ title: What's new
 description: Latest AI Hear improvements and release history.
 ---
 
+## 2.1.3
+
+AI Hear 2.1.3 improves live transcription and application shutdown on Windows, Linux and macOS.
+
+- Preserve incoming live audio order, including burst input, so concurrent writes cannot rearrange speech before recognition.
+- Drain accepted audio and pending captions when stopping a session, and isolate late events from a restarted session.
+- Keep the interface responsive while native transcription finishes, and fix the first application quit request being lost.
+- Restore standard Linux application icons and desktop entry matching.
+- Correct Whisper's automatic language argument. Recognition accuracy still depends on the model, language and recording.
+
+All three direct-download platforms use 2.1.3. See [downloads](../download/) for installers and requirements. Mac App Store updates follow a separate review schedule.
+
 ## 2.1.2 — Linux
 
 - Detect microphone failures before starting live captions and show an actionable error instead of starting a silent session.
@@ -10,20 +22,20 @@ description: Latest AI Hear improvements and release history.
 - Retry live captions and global-shortcut dictation after a microphone becomes available.
 - Preserve existing model files, recordings and audio preferences during an upgrade.
 
-Linux 2.1.0 has been withdrawn, including the old packages mirrored in 2.1.1. Update to 2.1.2 from [downloads](../download/). Windows remains at 2.1.1 and macOS at 2.1.0.
+Linux 2.1.0 has been withdrawn, including the old packages mirrored in 2.1.1. At this Linux 2.1.2 rollout, Windows was at 2.1.1 and macOS at 2.1.0. See [downloads](../download/) for current versions.
 
 ## 2.1.1 — Windows
 
 - Fix the terminal window that could appear when starting live captions with Whisper, SenseVoice or Qwen3-ASR.
 - Keep background model prewarming and audio processing hidden.
 - Fix an intermittent startup crash during CPU fallback on affected NVIDIA drivers.
-- Windows 2.1.0 was withdrawn on 2026-12-13. Existing users should install 2.1.1 from [downloads](../download/).
+- Windows 2.1.0 was withdrawn on 2026-12-13 and replaced by this 2.1.1 fix. Current installers are listed in [downloads](../download/).
 
-At the 2.1.1 rollout, macOS and Linux retained 2.1.0. Linux has since moved to 2.1.2; macOS remains at 2.1.0.
+At the 2.1.1 rollout, macOS and Linux retained 2.1.0. See the newer entries above and [downloads](../download/) for subsequent versions.
 
 ## 2.1.0
 
-Windows and Linux 2.1.0 packages have been withdrawn; use the fixed versions in [downloads](../download/). macOS 2.1.0 remains available.
+Windows and Linux 2.1.0 packages have been withdrawn; use the fixed versions in [downloads](../download/). macOS 2.1.0 packages remain in the historical release.
 
 - Qwen3-ASR GGUF models join the existing MLX options on supported platforms. Check performance on your own machine before using GGUF for live captions.
 - Cancel model downloads, verify installed model integrity, and repair damaged models while retaining your selections.

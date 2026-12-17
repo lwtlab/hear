@@ -5,13 +5,13 @@ description: AIHear 分发渠道与安装要求。
 
 ## AIHear 直接下载
 
-Linux 2.1.2 修复麦克风启动失败时的提示与重试。Linux 2.1.0 已撤回，包括 2.1.1 发布页中镜像的旧包；已安装用户请更新到 2.1.2。Windows 保持 2.1.1，macOS 保持 2.1.0，安装包不变。Mac App Store 版本遵循 Apple 独立审核流程。
+AI Hear 2.1.3 直接下载版同时提供 macOS、Windows 和 Linux 安装包，修复实时音频顺序、停止与退出，并恢复 Linux 应用图标。Windows 和 Linux 的 2.1.0 包仍已撤回；请使用下方的当前版本。Mac App Store 版本遵循 Apple 独立审核流程。
 
 | 平台 | 安装包 |
 | --- | --- |
-| macOS Apple 芯片，macOS 13 或更新版本 | 2.1.0 [DMG](https://github.com/lwtlab/hear/releases/download/v2.1.0/AIHear-2.1.0-arm64.dmg) |
-| Windows x64，Windows 10 build 19041 或更新版本 | [2.1.1 NSIS 安装包](https://github.com/lwtlab/hear/releases/download/v2.1.1/AIHear-2.1.1-windows-x64.exe) |
-| Linux x64，基于 Ubuntu 24.04 构建 | 2.1.2 [deb](https://github.com/lwtlab/hear/releases/download/v2.1.2/AIHear-2.1.2-linux-x64.deb) · [AppImage](https://github.com/lwtlab/hear/releases/download/v2.1.2/AIHear-2.1.2-linux-x64.AppImage) |
+| macOS Apple 芯片，macOS 13 或更新版本 | 2.1.3 [DMG](https://github.com/lwtlab/hear/releases/download/v2.1.3/AIHear-2.1.3-arm64.dmg) |
+| Windows x64，Windows 10 build 19041 或更新版本 | [2.1.3 NSIS 安装包](https://github.com/lwtlab/hear/releases/download/v2.1.3/AIHear-2.1.3-windows-x64.exe) |
+| Linux x64，基于 Ubuntu 24.04 构建 | 2.1.3 [deb](https://github.com/lwtlab/hear/releases/download/v2.1.3/AIHear-2.1.3-linux-x64.deb) · [AppImage](https://github.com/lwtlab/hear/releases/download/v2.1.3/AIHear-2.1.3-linux-x64.AppImage) |
 
 Windows 和 Linux 包含 Whisper、SenseVoice、Qwen3-ASR GGUF 的 CUDA 加速，并已随包提供 CUDA 12.8.1 运行库，无需另装 CUDA Toolkit。已验证的 NVIDIA 驱动基线为 Windows 572.61、Linux 570.124.06 或更新版本；保留 Pascal GTX 10 系列支持。三个引擎分别通过了实际 GPU 推理和无 CUDA 设备时的 CPU 后备验收。
 
