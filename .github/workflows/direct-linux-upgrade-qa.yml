@@ -87,6 +87,8 @@ jobs:
           curl --fail --location --silent --show-error --retry 2 --max-time 60 -o baseline/AIHear-2.1.2-linux-x64.deb.manifest.json https://github.com/lwtlab/hear/releases/download/v2.1.2/AIHear-2.1.2-linux-x64.deb.manifest.json
           echo '73c77fc274f73f2af487beb4a978e3294f7aeaa4195592ee36c203b8785bf593  baseline/AIHear-2.1.2-linux-x64.deb' | sha256sum --check --status
           echo '34986d92012f34973db6afa6e0e91b670878bed5d67a1ff3413e0823636a1631  baseline/AIHear-2.1.2-linux-x64.deb.manifest.json' | sha256sum --check --status
+      - name: Verify complete native icon reads on an owned Xvfb display
+        run: xvfb-run -a python3 ci/qa-linux-icon-property.test.py
       - name: Install exact old 2.1.2 DEB on the fresh runner
         run: sudo apt-get install -y --no-install-recommends ./baseline/AIHear-2.1.2-linux-x64.deb
       - name: Produce settings, downloaded model and recording with the original old app

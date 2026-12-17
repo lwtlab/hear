@@ -1,5 +1,6 @@
 """Inspect the installed theme/desktop entry and one owned Xvfb window's real icon."""
 import hashlib,json,os,pathlib,re,subprocess,sys
+from qa_x11_icon import read_icon_property
 import gi
 gi.require_version('Gtk','3.0')
 from gi.repository import Gtk,GdkPixbuf,GLib
@@ -32,9 +33,7 @@ for size in required:
     assert pix.get_width()==size and pix.get_height()==size
     destination=out/f'theme-{size}.png';pix.savev(str(destination),'png',[],[])
     icons.append(dict(size=size,resolved=str(file),provider=provider,installedSha256=digest(file),rendered=destination.name))
-raw=run(['xprop','-id',window,'-f','_NET_WM_ICON','32c','_NET_WM_ICON'])
-assert '=' in raw,'Owned window has no native icon'
-values=[int(s.strip()) for s in raw.split('=',1)[1].split(',')]
+values=read_icon_property(int(window,16))
 offset=0;images=[]
 while offset<len(values):
     assert offset+2<=len(values)
