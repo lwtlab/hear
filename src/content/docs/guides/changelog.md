@@ -9,6 +9,7 @@ AI Hear 2.1.3 improves live transcription and application shutdown on Windows, L
 
 - Preserve incoming live audio order, including burst input, so concurrent writes cannot rearrange speech before recognition.
 - Drain accepted audio and pending captions when stopping a session, and isolate late events from a restarted session.
+- Keep recognized phrases in live and saved transcripts when voice detection adjusts where an utterance begins.
 - Keep the interface responsive while native transcription finishes, and fix the first application quit request being lost.
 - Restore standard Linux application icons and desktop entry matching.
 - Correct Whisper's automatic language argument. Recognition accuracy still depends on the model, language and recording.
