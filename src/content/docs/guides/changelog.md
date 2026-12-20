@@ -7,10 +7,13 @@ description: Latest AI Hear improvements and release history.
 
 AI Hear 2.1.3 improves live transcription and application shutdown on Windows, Linux and macOS.
 
+- Preserve already-16kHz recognition audio across live input blocks, avoiding audio changes caused by repeated per-block resampling.
 - Preserve incoming live audio order, including burst input, so concurrent writes cannot rearrange speech before recognition.
 - Drain accepted audio and pending captions when stopping a session, and isolate late events from a restarted session.
 - Keep recognized phrases in live and saved transcripts when voice detection adjusts where an utterance begins.
 - Keep the interface responsive while native transcription finishes, and fix the first application quit request being lost.
+- Keep the local Whisper backend running when a partial model token leaves an incomplete UTF-8 sequence in a reply.
+- Report the first transcription backend failure promptly, stop accepting further audio for that failed session, and allow a clean restart.
 - Restore standard Linux application icons and desktop entry matching.
 - Correct Whisper's automatic language argument. Recognition accuracy still depends on the model, language and recording.
 
